@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 1: Project and OpMode Basics</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .check { border-left: 5px solid #2f855a; padding: 10px 16px; background: #edf8f1; }
+    .warn { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>1. FTC Project, Gradle, and OpModes</h1>
+
+  <h2>What the baseline build proved</h2>
+  <p>The BioBuzz project already <strong>compiles and packages</strong> successfully. A successful <code>assembleDebug</code> build means Java, Android resources, and FTC dependencies are available.</p>
+
+  <pre>.\gradlew.bat assembleDebug</pre>
+
+  <p>A failed robot operation can still have a separate cause: missing Robot Configuration names, wrong motor directions, wrong servo positions, or a runtime exception.</p>
+
+  <h2>The lifecycle used by this project</h2>
+  <ol>
+    <li><code>init()</code> or <code>runOpMode()</code> prepares objects and hardware references.</li>
+    <li><code>start()</code> or the first active loop marks the beginning of robot movement.</li>
+    <li><code>loop()</code> or <code>while (opModeIsActive())</code> repeats at each control update.</li>
+    <li><code>stop()</code> is the last opportunity to disable hardware.</li>
+  </ol>
+
+  <h2>Why we start with hardware tests</h2>
+  <p>A large TeleOp obscures the cause of a problem. A motor that is reversed in code can look like a software bug. A missing hardware name can look like a program bug. Staged tests answer one question at a time:</p>
+  <ol>
+    <li>Can the project deploy?</li>
+    <li>Can the code find each device?</li>
+    <li>Does one motor or servo move in the intended direction?</li>
+    <li>Can two or more devices coordinate safely?</li>
+  </ol>
+
+  <h2>Git branch for the restart</h2>
+  <p>The work is being placed on branch <code>2026restart</code>. A branch is a named line of history. Creating it does not erase <code>development</code> or <code>master</code>; it gives us a separate place to test the rebuild.</p>
+  <div class="warn">
+    <strong>Remote push status:</strong> the local branch was created, but this machine could not authenticate to GitHub. The remote branch is not yet available until credentials are configured and this command succeeds:
+    <pre>git push -u origin 2026restart</pre>
+  </div>
+
+  <h2>Baseline result</h2>
+  <div class="check">
+    <strong>Passed:</strong> Gradle 9.1.0 built both <code>FtcRobotController</code> and <code>TeamCode</code> debug targets successfully.
+  </div>
+  <p>The Java 8 source-target warning is not the current robot failure. It is an obsolete language target warning from Gradle 9/JDK 25 and can be addressed later.</p>
+</body>
+</html>

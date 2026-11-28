@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 2: Hardware Map</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccd5e0; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>2. Hardware Map and Device Testing</h1>
+
+  <h2>Two types of hardware in BioBuzz</h2>
+  <table>
+    <tr><th>Type</th><th>Examples</th><th>Main operation</th></tr>
+    <tr><td>Motor</td><td>Drive, intake, shooter</td><td><code>setPower</code> or velocity</td></tr>
+    <tr><td>Servo</td><td>Claws, gates, turret, hood</td><td><code>setPosition</code></td></tr>
+  </table>
+
+  <p>A motor encoder reports position. A velocity controller derives speed from encoder changes. A servo position is commanded, but the FTC SDK does not give us the shaft angle in most basic servo APIs.</p>
+
+  <h2>Why names matter</h2>
+  <p><code>hardwareMap.get(DcMotor.class, "frontLeft")</code> looks for a configured device whose name is exactly <code>frontLeft</code>. A typo in Java or in the Robot Configuration causes a runtime error.</p>
+
+  <h2>Safe diagnostic sequence</h2>
+  <ol>
+    <li>Deploy the read-only hardware diagnostic OpMode.</li>
+    <li>Open the Robot Configuration and record the exact configured names.</li>
+    <li>Check whether each motor or servo is found.</li>
+    <li>Only after no devices are missing, enable individual movement tests.</li>
+  </ol>
+
+  <h2>Expected BioBuzz names</h2>
+  <pre>frontLeft, frontRight, backLeft, backRight
+intakeLeft, intakeRight
+pollenShooter, nectarShooter
+pollenClaw, nectarClaw
+pollenGate, nectarGate
+one-servo turret, when configured</pre>
+
+  <p>These names are an implementation convention, not an FTC requirement. They will be kept consistent across diagnostics and TeleOp.</p>
+
+  <h2>Motor and servo direction</h2>
+  <p><code>setDirection(REVERSE)</code> changes the sign sent to a named motor. It should be decided from a physical test, not guessed. Servo positions are direction-independent only in the sense that a second servo may need mirrored positions if it is mounted backward.</p>
+
+  <h2>Diagnostic result</h2>
+  <p>The included <code>HardwareDiagnostic</code> OpMode performs no motor or servo movement. It reads and reports every expected drive, intake, shooter, claw, gate, turret, and hood name.</p>
+</body>
+</html>

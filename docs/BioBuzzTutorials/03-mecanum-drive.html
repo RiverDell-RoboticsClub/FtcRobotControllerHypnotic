@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 3: Mecanum Drive</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .formula { font-size: 1.1em; background: #f7f9fc; border: 1px solid #ccd5e0; border-radius: 8px; padding: 14px; }
+  </style>
+</head>
+<body>
+  <h1>3. Mecanum Drive</h1>
+
+  <h2>Three values control a mecanum robot</h2>
+  <ul>
+    <li><strong>Axial</strong>: forward and backward.</li>
+    <li><strong>Lateral</strong>: left and right.</li>
+    <li><strong>Yaw</strong>: rotation.</li>
+  </ul>
+  <p>Each gamepad stick supplies an axis from -1 to 1. The drive controller converts three axes into four motor powers.</p>
+
+  <h2>Wheel mixing</h2>
+  <div class="formula">
+    <pre>frontLeft  = axial + lateral + yaw
+backLeft   = axial - lateral + yaw
+frontRight = axial - lateral - yaw
+backRight  = axial + lateral - yaw</pre>
+  </div>
+
+  <p>The signs come from wheel orientation. For example, applying +lateral may make the robot strafe right while two wheels receive opposite signs.</p>
+
+  <h2>Why normalization is needed</h2>
+  <p>The four calculated values may exceed 1 even though FTC motor power must be between -1 and 1. The controller finds the largest magnitude and divides all four values by it. Relative proportions remain the same, and no motor clips unexpectedly.</p>
+
+  <h2>Deadband</h2>
+  <p>A stick may report 0.02 while the driver is trying to rest. Deadband ignores small values and avoids an unwanted drivetrain creep.</p>
+
+  <h2>Test order</h2>
+  <ol>
+    <li>Set every motor to zero.</li>
+    <li>Test one wheel at a time at low power.</li>
+    <li>Record whether that wheel pushes the robot forward or backward.</li>
+    <li>Set motor directions once, in code or hardware configuration.</li>
+    <li>Test forward, strafe, and rotation.</li>
+  </ol>
+
+  <h2>Subsystem lesson</h2>
+  <p><code>TeleOp.loop()</code> should ask the drive controller to set a motion. It should not calculate four wheel powers for every gamepad. The calculations belong in a reusable subsystem, while input belongs in the OpMode.</p>
+
+  <h2>Included code</h2>
+  <ul>
+    <li><code>DriveController</code>: validates and applies mecanum wheel powers.</li>
+    <li><code>MecanumDriveDiagnostic</code>: rotates one wheel at a time while A, B, X, or Y is held.</li>
+  </ul>
+</body>
+</html>
