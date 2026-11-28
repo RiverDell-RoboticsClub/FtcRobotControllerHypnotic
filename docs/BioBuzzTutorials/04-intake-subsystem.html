@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 4: Intake Subsystem</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>4. The Intake Subsystem</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="03-mecanum-drive.html">Previous</a> · <a href="05-flywheel-fundamentals.html">Next →</a></p>
+
+  <h2>What a subsystem is</h2>
+  <p>A subsystem groups the hardware and rules for one robot function. The intake subsystem owns the two intake motors and exposes meaningful actions such as <code>forward()</code>, <code>reverse()</code>, and <code>stop()</code>. TeleOp decides when to request those actions; it should not scatter raw motor writes throughout its loop.</p>
+  <p>This separation makes the code easier to learn and debug: if the intake behaves incorrectly, there is one place to inspect.</p>
+
+  <h2>Choose explicit behavior</h2>
+  <p>For a first test, use three commands:</p>
+  <ul>
+    <li><strong>Forward:</strong> both motors run in the direction that draws game pieces inward.</li>
+    <li><strong>Reverse:</strong> both motors run in the direction that clears a jam or ejects a piece.</li>
+    <li><strong>Stop:</strong> both motors receive zero power.</li>
+  </ul>
+  <p>Do not assume the same power sign means the same physical direction on both motors. Test each motor at low power and set motor directions based on the mechanism.</p>
+
+  <h2>Power is a command, not a speed</h2>
+  <p><code>setPower(0.5)</code> requests half of the motor's available power range. It does not promise half speed: load, battery voltage, friction, and game pieces change the result. Intake rollers often need only simple power control; the flywheels need speed regulation because shot consistency depends more directly on their velocity.</p>
+
+  <h2>Use a state instead of a confusing toggle</h2>
+  <p>A toggle flips state each time it is pressed. A held button, bouncing input, or repeated action can make a toggle confusing. Start with a clear control contract: hold a button to intake, release it to stop, and use a separate held trigger for reverse. If the driver later needs a latch, implement it deliberately and show the latched state on telemetry.</p>
+
+  <h2>Test in this order</h2>
+  <ol>
+    <li>Lift or secure the robot so rollers cannot pull in a hand or loose object.</li>
+    <li>Test the left intake motor alone at low power, then stop.</li>
+    <li>Test the right motor the same way; confirm the rollers work together physically.</li>
+    <li>Test both forward, then reverse, then verify every release stops both.</li>
+    <li>Only then connect the controls in TeleOp.</li>
+  </ol>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Why should the subsystem own the motor names and direction setup?</li>
+    <li>What should happen if neither the forward nor reverse control is active?</li>
+    <li>Why is reverse useful as a separate command?</li>
+  </ul>
+  <p><a href="03-mecanum-drive.html">← Previous</a> · <a href="05-flywheel-fundamentals.html">Next: flywheel fundamentals →</a></p>
+</body>
+</html>

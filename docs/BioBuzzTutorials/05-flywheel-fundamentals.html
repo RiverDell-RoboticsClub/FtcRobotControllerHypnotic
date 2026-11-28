@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 5: Flywheel Fundamentals</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #2b6cb0; padding: 10px 16px; background: #ebf8ff; }
+  </style>
+</head>
+<body>
+  <h1>5. Flywheel Fundamentals and Velocity Control</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="04-intake-subsystem.html">Previous</a> · <a href="06-pid-and-pidf.html">Next →</a></p>
+
+  <h2>Why use a flywheel controller?</h2>
+  <p>A flywheel stores rotational energy. When it launches a game piece, it slows down. If we simply apply fixed motor power, its speed depends on battery voltage, friction, and how recently it shot. A controller measures the wheel speed and adjusts motor output to keep a chosen target. That makes shot behavior more repeatable and lets the driver see when the shooter is ready.</p>
+
+  <h2>Encoder velocity</h2>
+  <p>A motor encoder counts rotation. The FTC <code>DcMotorEx</code> API reports velocity in encoder ticks per second. If the motor encoder produces <em>N</em> ticks per revolution, then:</p>
+  <pre>RPM = ticksPerSecond × 60 / ticksPerRevolution
+ticksPerSecond = RPM × ticksPerRevolution / 60</pre>
+  <div class="note"><strong>Do not guess ticks per revolution.</strong> Check the motor model and the encoder signal used by the hub. External gearing and which shaft the encoder measures matter. A wrong conversion makes telemetry and targets wrong by a fixed ratio.</div>
+
+  <h2>Built-in velocity control first</h2>
+  <p>FTC motor controllers can regulate velocity when the motor is configured for encoder-based operation. With <code>DcMotorEx</code>, the conceptual workflow is:</p>
+  <pre>motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+motor.setVelocity(targetTicksPerSecond);</pre>
+  <p>That lets us establish whether the motor, encoder, and mechanism work before writing our own feedback algorithm. We will compare target velocity with measured velocity in telemetry. If the built-in controller holds speed and recovers well after a shot, custom control may add complexity without benefit.</p>
+
+  <h2>Why pollen and nectar get separate controller instances</h2>
+  <p>Each flywheel has its own encoder reading, target, error, and response. Even mechanically similar wheels may have different friction, gearing, or loading. Separate instances keep each measurement and tuning history independent. A shared class is fine; sharing one mutable controller state between two motors is not.</p>
+
+  <h2>Useful flywheel telemetry</h2>
+  <ul>
+    <li>Target RPM or ticks per second</li>
+    <li>Measured RPM or ticks per second</li>
+    <li>Speed error: target minus measured</li>
+    <li>Whether speed is within a chosen tolerance</li>
+    <li>Applied motor output, if the controller exposes it</li>
+  </ul>
+
+  <h2>Test before tuning</h2>
+  <ol>
+    <li>Secure the robot and keep hands clear of the spinning flywheel.</li>
+    <li>Check motor direction and encoder readings at a low, safe target.</li>
+    <li>Record spin-up time, steady speed, and speed drop/recovery after one controlled shot.</li>
+    <li>Repeat for the other flywheel independently.</li>
+  </ol>
+  <p>Only tune one flywheel at a time. Never start with copied PIDF values from a different motor or robot.</p>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>What does a velocity controller measure that open-loop power does not?</li>
+    <li>Why can battery voltage change the speed at a fixed power?</li>
+    <li>Why keep separate pollen and nectar controller objects?</li>
+  </ul>
+  <p><a href="04-intake-subsystem.html">← Previous</a> · <a href="06-pid-and-pidf.html">Next: PID and PIDF →</a></p>
+</body>
+</html>

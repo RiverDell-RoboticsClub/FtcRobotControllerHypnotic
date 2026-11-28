@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 10: One-Servo Turret</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>10. The One-Servo Turret</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="09-teleop-architecture.html">Previous</a> · <a href="11-hood-presets.html">Next →</a></p>
+
+  <h2>Identify the actual device first</h2>
+  <p>“Turret servo” can describe different hardware. Check the Robot Configuration and inspect the mechanism: a positional servo moves to a commanded position; a continuous-rotation servo is commanded by direction and speed and does not provide an angle command. They use different FTC APIs and need different controls.</p>
+  <p>A one-servo turret may have restricted angular travel. Do not assume it can rotate continuously, or infer its center and limits from software alone.</p>
+
+  <h2>Calibrate safe positions</h2>
+  <ol>
+    <li>With power disabled, inspect mechanical clearance and locate a safe neutral orientation.</li>
+    <li>Test tiny position changes with the shooter disabled and hands clear.</li>
+    <li>Record center and the mechanically safe left/right positions.</li>
+    <li>Clamp every later command to that measured interval—not the servo’s full 0.0–1.0 range.</li>
+  </ol>
+
+  <h2>Manual before automatic</h2>
+  <p>Begin with a manual control that nudges the turret target left or right, plus a center command. Show the <em>commanded</em> position in telemetry. A standard FTC positional-servo object does not tell us the actual turret angle, so commanded position is not proof that the turret moved or that it is centered.</p>
+
+  <h2>What automatic aiming would require</h2>
+  <p>To aim at a target, code needs a verified target bearing and robot heading, a coordinate convention, a turret center reference, and safe travel limits. The desired relative angle is based on target direction minus robot heading, wrapped to the shortest valid angle, then translated into the turret’s calibrated range. Vision or odometry errors can create incorrect commands, so manual control and a clear safe state remain important.</p>
+
+  <div class="note"><strong>Do not add an aiming PID just because a turret exists.</strong> A positional servo has its own internal position control, but our program lacks angle feedback unless a sensor or encoder is added. First establish what the hardware can measure.</div>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>How can you distinguish a positional servo from a continuous-rotation servo?</li>
+    <li>Why is <code>getPosition()</code> not proof of actual turret angle?</li>
+    <li>What measurements must be trustworthy before automatic aiming?</li>
+  </ul>
+  <p><a href="09-teleop-architecture.html">← Previous</a> · <a href="11-hood-presets.html">Next: hood presets →</a></p>
+</body>
+</html>

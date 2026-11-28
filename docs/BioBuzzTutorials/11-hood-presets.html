@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 11: Hood Presets</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #2b6cb0; padding: 10px 16px; background: #ebf8ff; }
+  </style>
+</head>
+<body>
+  <h1>11. Hood Servos and Shot Presets</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="10-one-servo-turret.html">Previous</a> · <a href="12-diagnostics-and-reliability.html">Next →</a></p>
+
+  <h2>What the hood changes</h2>
+  <p>A hood changes the launch angle of a game piece. Flywheel speed changes how much launch energy is provided. Both affect where the piece travels, but they are different controls. If both are changed during one test, it becomes hard to tell which change improved or worsened the shot.</p>
+
+  <h2>Calibrate one variable at a time</h2>
+  <ol>
+    <li>Choose a fixed shooting distance and a safe initial flywheel target.</li>
+    <li>Test one hood position and record where the piece lands.</li>
+    <li>Adjust hood position in a small step and repeat several shots.</li>
+    <li>Once the angle is consistent, tune flywheel speed separately.</li>
+    <li>Repeat for other useful distances and record measured presets.</li>
+  </ol>
+  <p>Use repeated shots because one result may be a bounce or a poor feed. Change only one parameter at a time.</p>
+
+  <h2>Two hood servos</h2>
+  <p>If the robot has left and right hood servos, test each one independently. Mirrored mounting may mean the same desired mechanical angle corresponds to different servo position numbers. A subsystem can expose named presets such as <code>close</code> and <code>far</code>, while storing each servo’s separately calibrated values.</p>
+
+  <h2>Preset is a pair of settings</h2>
+  <p>A shot preset usually includes at least the flywheel target and hood position, and may also include turret direction or route. Keep those settings in one named preset rather than scattering conditionals across the TeleOp loop. Do not fill the preset table with guesses: collect the values during controlled practice.</p>
+  <pre>// Concept only: measured values go here after testing.
+closeShot = { measuredFlywheelTarget, measuredHoodPosition }
+farShot   = { measuredFlywheelTarget, measuredHoodPosition }</pre>
+
+  <div class="note"><strong>Safety:</strong> Check that hood linkages cannot pinch, bind, or hit the flywheel housing throughout the safe servo range.</div>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Why tune hood position and flywheel speed separately?</li>
+    <li>Why might two hood servos need different numeric positions?</li>
+    <li>What evidence would convince you a preset is repeatable?</li>
+  </ul>
+  <p><a href="10-one-servo-turret.html">← Previous</a> · <a href="12-diagnostics-and-reliability.html">Next: diagnostics →</a></p>
+</body>
+</html>

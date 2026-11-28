@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 6: PID and PIDF</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccd5e0; padding: 8px; text-align: left; vertical-align: top; }
+    .note { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>6. PID and PIDF, from the Ground Up</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="05-flywheel-fundamentals.html">Previous</a> · <a href="07-servos-and-claws.html">Next →</a></p>
+
+  <h2>First: what problem does feedback solve?</h2>
+  <p>A flywheel has a requested speed, called the <strong>setpoint</strong>, and a measured speed, called the <strong>process value</strong>. The difference is the <strong>error</strong>:</p>
+  <pre>error = targetVelocity - measuredVelocity</pre>
+  <p>A feedback controller repeatedly measures that error and changes motor output. If a ball slows the wheel, the controller sees a larger error and responds. Open-loop control cannot do that because it does not use a measurement.</p>
+
+  <h2>PIDF terms</h2>
+  <table>
+    <tr><th>Term</th><th>Plain-language job</th><th>Flywheel example</th></tr>
+    <tr><td><strong>F — feedforward</strong></td><td>Predicts the effort needed before waiting for error.</td><td>A target speed generally needs a predictable baseline motor command.</td></tr>
+    <tr><td><strong>P — proportional</strong></td><td>Responds to the error that exists now.</td><td>If speed is 200 RPM low, increase output in proportion to that shortfall.</td></tr>
+    <tr><td><strong>I — integral</strong></td><td>Accumulates error over time.</td><td>If the wheel stays a little slow, gradually correct the persistent offset.</td></tr>
+    <tr><td><strong>D — derivative</strong></td><td>Responds to how quickly error is changing.</td><td>Can damp a fast overshoot, but encoder noise can make it twitchy.</td></tr>
+  </table>
+  <p>A common conceptual custom-control equation is:</p>
+  <pre>output = feedforward(target)
+       + kP × error
+       + kI × accumulatedError
+       + kD × rateOfChangeOfError</pre>
+  <p>The output is limited to the legal motor range. The gains have units and meaning tied to the measured signal and output; they are not universal magic numbers.</p>
+
+  <h2>What “F” means—and two implementations</h2>
+  <p><strong>Feedforward</strong> is a model-based guess at the command needed for the requested speed. <strong>Feedback</strong> uses measured error to correct that guess. A built-in FTC velocity controller has its own configured control algorithm. A custom controller may calculate feedforward and feedback in Java, then send motor power. These are different implementations of the same broad control idea, and we should not run two competing controllers on the same motor at once.</p>
+  <p>For BioBuzz, first test the FTC built-in velocity mode. If it does not recover consistently under our shot load, then we can learn and add custom PIDF with clear telemetry.</p>
+
+  <h2>Integral windup</h2>
+  <p>If the wheel is stalled or the target is impossible, accumulated error can grow large. Once the wheel is free, that stored integral may keep commanding excessive output. Limiting or resetting the integral is called anti-windup. A simple first controller may avoid integral entirely until tests show a lasting speed offset that P and F do not correct.</p>
+
+  <h2>Why derivative is often last</h2>
+  <p>Derivative uses how quickly the error changes. That can reduce overshoot, but encoder measurements are discrete and noisy. A noisy derivative term can make output jitter. Add D only when measured behavior calls for it, and filter carefully if needed.</p>
+
+  <h2>Safe tuning sequence</h2>
+  <ol>
+    <li>Verify encoder units, motor direction, and a stable target.</li>
+    <li>Measure what the built-in velocity loop does before changing constants.</li>
+    <li>If writing custom control, establish feedforward for the target region.</li>
+    <li>Add a small P response and observe spin-up and recovery.</li>
+    <li>Add I only for persistent steady-state error; constrain its accumulation.</li>
+    <li>Add D only if overshoot remains and measurements are clean enough.</li>
+    <li>Repeat with a controlled shot, battery variation, and both shooters separately.</li>
+  </ol>
+  <div class="note"><strong>Important:</strong> Start with no custom gains until you know which controller owns the motor. Zero gains in a custom controller are not a tuning strategy; they mean that the feedback terms do nothing.</div>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>If a wheel is consistently below target, which term reacts immediately to the error?</li>
+    <li>How is feedforward different from P feedback?</li>
+    <li>Why might adding I or D too early make debugging harder?</li>
+  </ul>
+  <p><a href="05-flywheel-fundamentals.html">← Previous</a> · <a href="07-servos-and-claws.html">Next: servos and claws →</a></p>
+</body>
+</html>

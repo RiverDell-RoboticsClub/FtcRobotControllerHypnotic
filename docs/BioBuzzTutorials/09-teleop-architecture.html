@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 9: TeleOp Architecture</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #2b6cb0; padding: 10px 16px; background: #ebf8ff; }
+  </style>
+</head>
+<body>
+  <h1>9. Putting Subsystems Together in TeleOp</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="08-gate-routing-and-state-machines.html">Previous</a> · <a href="10-one-servo-turret.html">Next →</a></p>
+
+  <h2>TeleOp is the coordinator</h2>
+  <p>TeleOp reads gamepads and coordinates subsystems. It maps “left stick forward” to a drive request, “intake held” to an intake request, and a route button to a guarded shooting sequence. The drive controller owns wheel mixing; flywheel controllers own target speed; the gate/claw sequence owns feed timing.</p>
+  <p>This separation lets us test each subsystem before combining them and makes it easier to identify which layer caused a problem.</p>
+
+  <h2>Two FTC OpMode styles</h2>
+  <ul>
+    <li><strong>Iterative <code>OpMode</code>:</strong> FTC calls <code>init()</code>, then <code>loop()</code> repeatedly, then <code>stop()</code>.</li>
+    <li><strong><code>LinearOpMode</code>:</strong> our <code>runOpMode()</code> initializes, calls <code>waitForStart()</code>, then usually loops while <code>opModeIsActive()</code>.</li>
+  </ul>
+  <p>Pick one style for a given OpMode and follow its lifecycle. In either style, keep control updates short and non-blocking.</p>
+
+  <h2>A readable loop has four jobs</h2>
+  <ol>
+    <li>Read controls and determine button edges.</li>
+    <li>Send requests to the right subsystem.</li>
+    <li>Call each active subsystem’s <code>update()</code> method.</li>
+    <li>Publish useful telemetry.</li>
+  </ol>
+  <p>Do not make one part of the loop block for an entire feed duration. Use state and timestamps so drive control and telemetry continue while a sequence runs.</p>
+
+  <h2>Control mapping is a contract</h2>
+  <p>Write down which gamepad and button controls each action. Avoid assigning the same button to two unrelated actions. Decide how to handle simultaneous requests and show important state—intake direction, shooter target/actual speed, selected route, and whether a sequence is busy—on telemetry.</p>
+
+  <h2>Build the TeleOp in layers</h2>
+  <ol>
+    <li>Drive only; verify signs, strafing, and rotation.</li>
+    <li>Add intake and verify stop/reverse.</li>
+    <li>Add each flywheel target independently.</li>
+    <li>Add individual claw and gate manual tests.</li>
+    <li>Only then add the guarded shooting sequence.</li>
+  </ol>
+  <div class="note"><strong>Learning rule:</strong> When a new combined TeleOp fails, temporarily disable the newest subsystem. If the earlier system works again, the bug is likely in the new integration rather than every subsystem.</div>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Which class should calculate mecanum wheel powers?</li>
+    <li>Why must subsystem updates keep running each loop?</li>
+    <li>Why test manual controls before adding an automatic sequence?</li>
+  </ul>
+  <p><a href="08-gate-routing-and-state-machines.html">← Previous</a> · <a href="10-one-servo-turret.html">Next: one-servo turret →</a></p>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 7: Servos and Claws</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>7. Servos and the Two Claws</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="06-pid-and-pidf.html">Previous</a> · <a href="08-gate-routing-and-state-machines.html">Next →</a></p>
+
+  <h2>Servo position is a command</h2>
+  <p>The standard FTC <code>Servo</code> API accepts a normalized position from 0.0 to 1.0. That number is not an angle in degrees. Mounting geometry determines what the mechanism does at each endpoint. The servo electronics try to reach the commanded position; <code>getPosition()</code> reports the last commanded setting, not a measured physical shaft angle.</p>
+  <p>Move gradually during initial tests. A linkage can bind before the servo reaches its requested endpoint. Never use a servo to force a mechanism against a hard stop.</p>
+
+  <h2>Test pollen and nectar claws independently</h2>
+  <p>Although both are claws, their mounts may be mirrored. Determine and record each claw’s own safe open and closed positions. Do not assume one servo’s position number can be copied to the other.</p>
+  <ol>
+    <li>Disconnect game pieces and keep fingers out of linkages.</li>
+    <li>Start near the mechanism’s known safe position.</li>
+    <li>Move a small amount and observe which direction the claw travels.</li>
+    <li>Record the usable open and closed settings without pushing into mechanical limits.</li>
+    <li>Repeat for the other claw and confirm which game piece each one handles.</li>
+  </ol>
+
+  <h2>Give the software explicit names</h2>
+  <p>Represent the mechanism with meaningful operations such as <code>openPollenClaw()</code> and <code>closePollenClaw()</code>, rather than scattering unexplained numbers through TeleOp. Store calibrated positions in named constants once they have been measured.</p>
+  <pre>// Conceptual example: values are deliberately not calibrated here.
+setPollenClawPosition(pollenOpenPosition);
+setNectarClawPosition(nectarClosedPosition);</pre>
+  <p>The example shows structure only. It must not be copied with guessed positions.</p>
+
+  <h2>One-shot actions and time</h2>
+  <p>If a claw should push a piece and return, model the action as a short sequence: start the push, remember the start time, and return to the resting position after a measured duration. Keep the loop running during that interval; avoid pausing the entire OpMode with a long sleep. This lets drive, telemetry, and other safe controls continue.</p>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Why is a servo position number not a measured angle?</li>
+    <li>Why can two mirrored claws need different position values?</li>
+    <li>What can go wrong if an OpMode blocks while a claw is moving?</li>
+  </ul>
+  <p><a href="06-pid-and-pidf.html">← Previous</a> · <a href="08-gate-routing-and-state-machines.html">Next: gate routing →</a></p>
+</body>
+</html>

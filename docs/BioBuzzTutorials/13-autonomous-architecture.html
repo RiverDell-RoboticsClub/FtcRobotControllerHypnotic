@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 13: Autonomous Architecture</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .note { border-left: 5px solid #d69e2e; padding: 10px 16px; background: #fffaf0; }
+  </style>
+</head>
+<body>
+  <h1>13. Autonomous, Localization, and Paths</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="12-diagnostics-and-reliability.html">Previous</a></p>
+
+  <h2>Autonomous is not just a long TeleOp</h2>
+  <p>An autonomous program chooses actions and transitions without driver input. It still uses the same tested drive, intake, flywheel, gate, and claw subsystems. Reusing them prevents two different implementations of “shoot a piece” from drifting apart.</p>
+
+  <h2>Build motion capability in stages</h2>
+  <ol>
+    <li><strong>Timed motion:</strong> command drive power for a measured duration. This is easy to understand but varies with battery, floor, and load.</li>
+    <li><strong>Encoder motion:</strong> use wheel encoder counts to measure wheel rotation. This improves distance repeatability, but mecanum slip means wheel travel is not exact robot travel.</li>
+    <li><strong>Odometry/localization:</strong> estimate robot position and heading from tracking wheels, an odometry sensor, or vision. Validate coordinates and heading with stationary and straight-line tests.</li>
+    <li><strong>Path following:</strong> use a library such as Pedro Pathing after hardware and localization conventions are understood.</li>
+  </ol>
+
+  <h2>Coordinate frames</h2>
+  <p>Robot-centric drive means “forward” is relative to the robot’s current front. Field-centric drive means “forward” is a fixed field direction and requires a reliable robot heading. Autonomous paths also need a defined origin, positive X/Y directions, angle units, and starting pose. A sign or unit mismatch can make a correct controller drive the wrong way.</p>
+
+  <h2>Actions should have completion conditions</h2>
+  <p>Represent autonomous as a sequence of named actions with clear exits: drive to a target, wait for the flywheel to reach speed, select a gate route, feed, then continue. Prefer measured conditions and timeouts over unbounded waits. If localization fails or an action times out, stop safely and report which step did not complete.</p>
+
+  <div class="note"><strong>Do not begin with a complex path.</strong> First confirm wheel direction, then distance, heading, starting pose, and localization. A path follower cannot compensate for incorrect hardware direction or an unverified coordinate frame.</div>
+
+  <h2>Reuse and test</h2>
+  <ul>
+    <li>Test each subsystem in TeleOp before calling it from autonomous.</li>
+    <li>Test movement at low speed in a clear area.</li>
+    <li>Log requested pose and measured pose.</li>
+    <li>Test starting position and heading repeatedly.</li>
+    <li>Add game-specific routes only after the simple path is repeatable.</li>
+  </ul>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Why does timed motion vary between runs?</li>
+    <li>What extra sensor information does field-centric drive require?</li>
+    <li>Why must starting pose and coordinate conventions be verified before path tuning?</li>
+  </ul>
+  <p><a href="12-diagnostics-and-reliability.html">← Previous</a> · <a href="index.html">Back to tutorial contents</a></p>
+</body>
+</html>

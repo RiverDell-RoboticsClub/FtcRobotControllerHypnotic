@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BioBuzz Tutorial 8: Gate Routing and State Machines</title>
+  <style>
+    body { max-width: 900px; margin: 40px auto; padding: 0 20px; font: 18px/1.55 system-ui, sans-serif; color: #172033; }
+    h1, h2 { line-height: 1.2; }
+    code, pre { background: #eef2f7; border-radius: 6px; }
+    code { padding: 2px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccd5e0; padding: 8px; text-align: left; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <h1>8. Gate Routing and State Machines</h1>
+  <p><a href="index.html">← Tutorial contents</a> · <a href="07-servos-and-claws.html">Previous</a> · <a href="09-teleop-architecture.html">Next →</a></p>
+
+  <h2>Two gates need a routing contract</h2>
+  <p>The robot has two gate servos to choose whether a piece enters the pollen or nectar shooter. Before writing automatic actions, manually determine what each servo does. Record the safe settings for a neutral/closed position, pollen route, and nectar route if the mechanism supports them. Do not assume the two servos are interchangeable or that a generic open/closed toggle selects the right shooter.</p>
+  <table>
+    <tr><th>Named route</th><th>What must be observed</th></tr>
+    <tr><td>Neutral / safe</td><td>Does it block both paths, or is there a different safe resting state?</td></tr>
+    <tr><td>Pollen</td><td>Which gate moves, in which direction, and does the piece clear the path?</td></tr>
+    <tr><td>Nectar</td><td>Which gate moves, in which direction, and does the piece clear the path?</td></tr>
+  </table>
+
+  <h2>What is a state machine?</h2>
+  <p>A state machine names the phase of a multi-step action and defines what can happen next. A simple feed sequence might use:</p>
+  <pre>IDLE → SELECT_ROUTE → FEEDING → PUSH_PIECE → RETURN_TO_SAFE → IDLE</pre>
+  <p>Each loop checks the current state and elapsed time or sensor condition. It performs only that state’s work, then changes state when its exit condition is met. This is easier to understand than deeply nested timing conditions spread across TeleOp.</p>
+
+  <h2>Why use a busy guard?</h2>
+  <p>While a sequence is feeding, a second button press could start another route or push the wrong claw at the wrong time. A <code>busy</code> state can reject or queue conflicting requests. For the first version, rejecting a second request and reporting “busy” is simpler and safer.</p>
+
+  <h2>Edge detection</h2>
+  <p>A gamepad button remains true every loop while held. A one-shot command should usually happen on the press edge:</p>
+  <pre>pressedNow = button;
+if (pressedNow &amp;&amp; !pressedLast) {
+    startOneSequence();
+}
+pressedLast = pressedNow;</pre>
+  <p>This changes “button is held” into “button was just pressed.” The previous state must be updated every loop, including when a sequence cannot start.</p>
+
+  <h2>Timing versus sensors</h2>
+  <p>Time-based sequences are a starting point when the robot has no piece sensor, but timing can vary with battery, friction, and game-piece position. If a suitable sensor is available, a sensor condition can make a transition more reliable. Do not pretend a timer proves a piece actually arrived; show sequence state in telemetry.</p>
+
+  <h2>Check your understanding</h2>
+  <ul>
+    <li>Why are named routes clearer than a gate toggle?</li>
+    <li>What could conflict if two feed actions start at once?</li>
+    <li>What does an elapsed timer tell us—and what does it not tell us?</li>
+  </ul>
+  <p><a href="07-servos-and-claws.html">← Previous</a> · <a href="09-teleop-architecture.html">Next: TeleOp architecture →</a></p>
+</body>
+</html>
