@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.teleop;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
@@ -21,13 +23,12 @@ import org.firstinspires.ftc.teamcode.subsystems.turret.ImuAlign;
 public class Teleop extends OpMode {
 
     private DcMotor frontLeftDrive, backLeftDrive, frontRightDrive, backRightDrive, intakeLeft, intakeRight;
-    private DcMotorEx pollenShooter;
+    private DcMotorEx pollenShooterMotor, nectarShooterMotor;
     private Servo pollenClaw, nectarClaw, pollenGate, nectarGate;
 
     private boolean xPressedLast = false;
     private boolean yPressedLast = false;
     private boolean bPressedLast = false;
-    private boolean touchpadPressedLast = false;
     private boolean dPadDPressedLast = false;
     private boolean dPadLPressedLast = false;
     private boolean dPadRPressedLast = false;
@@ -40,7 +41,8 @@ public class Teleop extends OpMode {
     private double heading;
     private double xPos;
     private double yPos;
-    private FlywheelController flywheel;
+    private FlywheelController pollenController;
+    private FlywheelController nectarShooter;
     private ImuAlign imuAlign;
     private GateController gateController;
     private ClawController clawController;
@@ -59,7 +61,8 @@ public class Teleop extends OpMode {
 
         intakeLeft = hardwareMap.get(DcMotor.class, "intakeLeft");
         intakeRight = hardwareMap.get(DcMotor.class, "intakeRight");
-        pollenShooter = hardwareMap.get(DcMotorEx.class, "pollenShooter");
+        pollenShooterMotor = hardwareMap.get(DcMotorEx.class, "pollenShooter");
+        nectarShooterMotor = hardwareMap.get(DcMotorEx.class, "nectarShooter");
 
         intakeLeft.setDirection(DcMotor.Direction.FORWARD);
         intakeRight.setDirection(DcMotor.Direction.FORWARD);
@@ -73,18 +76,25 @@ public class Teleop extends OpMode {
 
         imuAlign = new ImuAlign();
         clawController = new ClawController(pollenClaw, nectarClaw);
-        VoltageSensor batterySensor = hardwareMap.voltageSensor.iterator().hasNext()
-                ? hardwareMap.voltageSensor.iterator().next()
-                : null;
-        flywheel = new FlywheelController(pollenShooter, null, telemetry, batterySensor);
-        flywheel.setShooterOn(false);
+        java.util.Iterator<VoltageSensor> voltageSensors = hardwareMap.voltageSensor.iterator();
+        VoltageSensor batterySensor = voltageSensors.hasNext() ? voltageSensors.next() : null;
+        pollenController = new FlywheelController(pollenShooterMotor, telemetry, batterySensor);
+        nectarShooter = new FlywheelController(nectarShooterMotor, telemetry, batterySensor);
+        SharedPreferences tuningPreferences = hardwareMap.appContext.getSharedPreferences(
+                FlywheelController.TUNING_PREFERENCES,
+                Context.MODE_PRIVATE);
+        pollenController.loadSavedTuning(tuningPreferences, "pollen");
+        nectarShooter.loadSavedTuning(tuningPreferences, "nectar");
+        pollenController.setShooterOn(false);
+        nectarShooter.setShooterOn(false);
         gateController = new GateController(pollenGate, nectarGate, intakeLeft, intakeRight);
         gateController.setGateClosed(true);
     }
 
     @Override
     public void start() {
-        flywheel.setShooterOn(true);
+        pollenController.setShooterOn(true);
+        nectarShooter.setShooterOn(true);
     }
 
     public void loop() {
@@ -108,28 +118,25 @@ public class Teleop extends OpMode {
         backLeftDrive.setPower(backLeftPower);
         backRightDrive.setPower(backRightPower);
 
-        boolean touchpadNow = getTouchpad(gamepad1);
-        if (touchpadNow && !touchpadPressedLast) {
-            flywheel.setModeFar(!flywheel.isUsingFarCoefficients());
-        }
-        touchpadPressedLast = touchpadNow;
-
-        // HORS flywheel controls: D-pad down toggles; left/right adjust target RPM.
+        // Both flywheels use the same fixed PIDF tuning and target controls.
         boolean dPadDNow = gamepad1.dpad_down || gamepad2.dpad_down;
         if (dPadDNow && !dPadDPressedLast) {
-            flywheel.toggleShooterOn();
+            pollenController.toggleShooterOn();
+            nectarShooter.toggleShooterOn();
         }
         dPadDPressedLast = dPadDNow;
 
         boolean dPadLNow = gamepad1.dpad_left || gamepad2.dpad_left;
         if (dPadLNow && !dPadLPressedLast) {
-            flywheel.adjustTargetRPM(-50.0);
+            pollenController.adjustTargetRPM(-50.0);
+            nectarShooter.adjustTargetRPM(-50.0);
         }
         dPadLPressedLast = dPadLNow;
 
         boolean dPadRNow = gamepad1.dpad_right || gamepad2.dpad_right;
         if (dPadRNow && !dPadRPressedLast) {
-            flywheel.adjustTargetRPM(50.0);
+            pollenController.adjustTargetRPM(50.0);
+            nectarShooter.adjustTargetRPM(50.0);
         }
         dPadRPressedLast = dPadRNow;
 
@@ -170,8 +177,10 @@ public class Teleop extends OpMode {
         boolean calibPressed = gamepad1.back || gamepad2.back;
         boolean flywheelTriggerHeld = gamepad1.left_trigger > 0.1
                 || gamepad2.left_trigger > 0.1;
-        flywheel.handleLeftTrigger(flywheelTriggerHeld);
-        flywheel.update(nowMs, calibPressed);
+        pollenController.handleLeftTrigger(flywheelTriggerHeld);
+        nectarShooter.handleLeftTrigger(flywheelTriggerHeld);
+        pollenController.update(nowMs, calibPressed);
+        nectarShooter.update(nowMs, calibPressed);
 
         // Claw is triggered by X, like HORS; the gate sequence can trigger it too.
         boolean xNow = gamepad1.x || gamepad2.x;
@@ -200,27 +209,24 @@ public class Teleop extends OpMode {
         // Determine distance to goal
         double distanceToTarget = Math.hypot(xOffset, yOffset);
 
-        telemetry.addData("Flywheel", flywheel.isShooterOn() ? "ON" : "OFF");
-        telemetry.addData("Target RPM", "%.0f", flywheel.getTargetRPM());
-        telemetry.addData("Current RPM", "%.0f", flywheel.getCurrentRPM());
+        telemetry.addData("Pollen Flywheel", pollenController.isShooterOn() ? "ON" : "OFF");
+        telemetry.addData("Pollen Target RPM", "%.0f", pollenController.getTargetRPM());
+        telemetry.addData("Pollen Current RPM", "%.0f", pollenController.getCurrentRPM());
+        telemetry.addData("Nectar Flywheel", nectarShooter.isShooterOn() ? "ON" : "OFF");
+        telemetry.addData("Nectar Target RPM", "%.0f", nectarShooter.getTargetRPM());
+        telemetry.addData("Nectar Current RPM", "%.0f", nectarShooter.getCurrentRPM());
         telemetry.addData("Gate", gateController.isBusy() ? "SEQUENCE" :
                 gateController.isGateClosed() ? "CLOSED" : "OPEN");
         telemetry.addData("Distance to Target", distanceToTarget);
         telemetry.update();
     }
 
-    private boolean getTouchpad(Gamepad gamepad) {
-        try {
-            return gamepad.touchpad;
-        } catch (Throwable ignored) {
-            return gamepad.left_stick_button && gamepad.right_stick_button;
-        }
-    }
-
     @Override
     public void stop() {
-        flywheel.setShooterOn(false);
-        flywheel.update();
+        pollenController.setShooterOn(false);
+        nectarShooter.setShooterOn(false);
+        pollenController.update();
+        nectarShooter.update();
         intakeLeft.setPower(0.0);
         intakeRight.setPower(0.0);
     }

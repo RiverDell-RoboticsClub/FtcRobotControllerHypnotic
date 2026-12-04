@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems.shooting;
 
+import android.content.SharedPreferences;
+
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
@@ -9,6 +11,13 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class FlywheelController {
 
+    public static final String TUNING_PREFERENCES = "flywheel_tuning";
+    public static final double DEFAULT_KP = 0.00165;
+    public static final double DEFAULT_KI = 0.0027;
+    public static final double DEFAULT_KD = 0.00001;
+    public static final double DEFAULT_KF = 1.72;
+    public static final double DEFAULT_TARGET_RPM = 2360.0;
+
     private final DcMotorEx shooter;
     private final DcMotor shooter2; // mirrors power (opposite direction via motor direction)
     private final Telemetry telemetry; // nullable
@@ -16,55 +25,21 @@ public class FlywheelController {
     private final ElapsedTime timer = new ElapsedTime();
     public static double TICKS_PER_REV = 28.0;
 
-    // --- RPM threshold for switching between CLOSE and FAR PIDF coefficients ---
-    public static double RPM_SWITCH_THRESHOLD = 2900;
-
-    // --- CLOSE PIDF coefficients (for target RPM below threshold) ---
-    public static double CLOSE_kP = 0.00165;
-    public static double CLOSE_kI = 0.0027;
-    public static double CLOSE_kD = 0.00001;
-    public static double CLOSE_kF = 1.72;
-    public static double CLOSE_integralLimit = 50;
-    public static double CLOSE_derivativeAlpha = 0.9;
-    public static double CLOSE_rpmFilterAlpha = 0.72;
-    public static double CLOSE_powerSmoothingAlpha = 0.5;
-    public static double CLOSE_ffReferenceVoltage = 12.8;
-    public static double CLOSE_ffReferenceMaxTicksPerSec = 4600;
-    public static double CLOSE_rpmTolerance = 50.0;
-
-    // --- FAR PIDF coefficients (for target RPM at or above threshold) ---
-    public static double FAR_kP = 0.00300;//increased from 0.00222
-    public static double FAR_kI = 0.0064;
-    public static double FAR_kD = 0.00001;
-    public static double FAR_kF = 1.92;
-    public static double FAR_integralLimit = 50;
-    public static double FAR_derivativeAlpha = 0.72;
-    public static double FAR_rpmFilterAlpha = 0.9;
-    public static double FAR_powerSmoothingAlpha = 0.55555;
-    public static double FAR_ffReferenceVoltage = 13.0;
-    public static double FAR_ffReferenceMaxTicksPerSec = 4900;
-    public static double FAR_rpmTolerance = 50.0;
-
-    // --- Target RPM presets ---
-    public static double closeRPM = 2360;//this should be retuned
-    public static double farRPM = 3100;
-    public static double rpmTolerance = 50.00;
-
-
-    // Legacy variable mapped to new
-    public static double TARGET_RPM_CLOSE;
-    public static double TARGET_RPM_FAR;
-    public static double TARGET_TOLERANCE_RPM;
-
-    // static initializer must be inside the class
-    static {
-        TARGET_RPM_CLOSE = closeRPM;
-        TARGET_RPM_FAR = farRPM;
-        TARGET_TOLERANCE_RPM = rpmTolerance;
-    }
+    // PIDF coefficients and target RPM for this flywheel.
+    public double kP = DEFAULT_KP;
+    public double kI = DEFAULT_KI;
+    public double kD = DEFAULT_KD;
+    public double kF = DEFAULT_KF;
+    public double integralLimit = 50;
+    public double derivativeAlpha = 0.9;
+    public double rpmFilterAlpha = 0.72;
+    public double powerSmoothingAlpha = 0.5;
+    public double ffReferenceVoltage = 12.8;
+    public double ffReferenceMaxTicksPerSec = 4600;
+    public double rpmTolerance = 50.00;
 
     // --- Internal state ---
-    private double targetRpm = closeRPM;
+    private double targetRpm = DEFAULT_TARGET_RPM;
     private double lastError = 0.0;
     private double integralSum = 0.0;
     private double lastDerivativeEstimate = 0.0;
@@ -72,15 +47,11 @@ public class FlywheelController {
     private double currentRpm = 0.0;
     private double lastAppliedPower = 0.0;
 
-    // Track which coefficient set is currently active
-    private boolean usingFarCoefficients = false;
-
     // legacy controls
     private boolean shooterOn = true;
     private boolean lastAtTarget = false;
     private boolean justReachedTargetFlag = false; //ok dude what
     private boolean leftTriggerLast = false;
-    private double savedTargetBeforeTrigger = -1.0;
     private boolean savedShooterOnBeforeTrigger = false;
 
     public FlywheelController(DcMotor shooter, DcMotor shooter2, Telemetry telemetry, VoltageSensor voltageSensor) {
@@ -141,120 +112,55 @@ public class FlywheelController {
 
     public double getTargetRpm() { return targetRpm; }
 
+    public void loadSavedTuning(SharedPreferences preferences, String wheelKey) {
+        kP = readSavedGain(preferences, wheelKey + ".kP", DEFAULT_KP);
+        kI = readSavedGain(preferences, wheelKey + ".kI", DEFAULT_KI);
+        kD = readSavedGain(preferences, wheelKey + ".kD", DEFAULT_KD);
+        kF = readSavedGain(preferences, wheelKey + ".kF", DEFAULT_KF);
+    }
+
+    private double readSavedGain(SharedPreferences preferences, String key, double defaultValue) {
+        long defaultBits = Double.doubleToLongBits(defaultValue);
+        double value = Double.longBitsToDouble(preferences.getLong(key, defaultBits));
+        return Double.isFinite(value) && value >= 0.0 ? value : defaultValue;
+    }
+
     public boolean isAtSpeed() {
-        double tolerance = getActiveRpmTolerance();
         double error = targetRpm - currentRpm;
-        return Math.abs(error) <= tolerance;
-    }
-
-    /**
-     * Determines whether to use FAR or CLOSE coefficients based on target RPM.
-     * @return true if using FAR coefficients, false if using CLOSE coefficients
-     *
-     * not possible
-     */
-    private boolean shouldUseFarCoefficients() {
-        return targetRpm >= RPM_SWITCH_THRESHOLD;
-    }
-
-    // --- Active coefficient getters (switch based on target RPM) ---
-    private double getActiveKp() {
-        return shouldUseFarCoefficients() ? FAR_kP : CLOSE_kP;
-    }
-
-    private double getActiveKi() {
-        return shouldUseFarCoefficients() ? FAR_kI : CLOSE_kI;
-    }
-
-    private double getActiveKd() {
-        return shouldUseFarCoefficients() ? FAR_kD : CLOSE_kD;
-    }
-
-    private double getActiveKf() {
-        return shouldUseFarCoefficients() ? FAR_kF : CLOSE_kF;
-    }
-
-    private double getActiveIntegralLimit() {
-        return shouldUseFarCoefficients() ? FAR_integralLimit : CLOSE_integralLimit;
-    }
-
-    private double getActiveDerivativeAlpha() {
-        return shouldUseFarCoefficients() ? FAR_derivativeAlpha : CLOSE_derivativeAlpha;
-    }
-
-    private double getActiveRpmFilterAlpha() {
-        return shouldUseFarCoefficients() ? FAR_rpmFilterAlpha : CLOSE_rpmFilterAlpha;
-    }
-    //ig bro
-
-    private double getActivePowerSmoothingAlpha() {
-        return shouldUseFarCoefficients() ? FAR_powerSmoothingAlpha : CLOSE_powerSmoothingAlpha;
-    }
-
-    private double getActiveFfReferenceVoltage() {
-        return shouldUseFarCoefficients() ? FAR_ffReferenceVoltage : CLOSE_ffReferenceVoltage;
-    }
-
-    private double getActiveFfReferenceMaxTicksPerSec() {
-        return shouldUseFarCoefficients() ? FAR_ffReferenceMaxTicksPerSec : CLOSE_ffReferenceMaxTicksPerSec;
-    }
-
-    private double getActiveRpmTolerance() {
-        return shouldUseFarCoefficients() ? FAR_rpmTolerance : CLOSE_rpmTolerance;
+        return Math.abs(error) <= rpmTolerance;
     }
 
     public void update() {
-        // Check if we need to switch coefficient sets
-        boolean shouldUseFar = shouldUseFarCoefficients();
-        if (shouldUseFar != usingFarCoefficients) {
-            // Reset integral when switching coefficient sets to prevent windup
-            integralSum = 0.0;
-            lastDerivativeEstimate = 0.0;
-            usingFarCoefficients = shouldUseFar;
-        }
-
         double dt = timer.seconds();
         if (dt <= 0) dt = 1e-3; // avoid div/0
 
         double currentRpmNow = getCurrentRpm(dt);
         // Low-pass filter on measured RPM (alpha=1 => no filtering)
-        double activeRpmFilterAlpha = getActiveRpmFilterAlpha();
-        currentRpm = activeRpmFilterAlpha * currentRpmNow + (1.0 - activeRpmFilterAlpha) * currentRpm;
+        currentRpm = rpmFilterAlpha * currentRpmNow + (1.0 - rpmFilterAlpha) * currentRpm;
 
         timer.reset();
 
         double error = targetRpm - currentRpm;
 
-        // Get active coefficients
-        double activeKp = getActiveKp();
-        double activeKi = getActiveKi();
-        double activeKd = getActiveKd();
-        double activeKf = getActiveKf();
-        double activeIntegralLimit = getActiveIntegralLimit();
-        double activeDerivativeAlpha = getActiveDerivativeAlpha();
-        double activePowerSmoothingAlpha = getActivePowerSmoothingAlpha();
-        double activeFfReferenceVoltage = getActiveFfReferenceVoltage();
-        double activeFfReferenceMaxTicksPerSec = getActiveFfReferenceMaxTicksPerSec();
-
         // Integral with clamping
         integralSum += error * dt;
-        if (integralSum > activeIntegralLimit) integralSum = activeIntegralLimit;
-        if (integralSum < -activeIntegralLimit) integralSum = -activeIntegralLimit;
+        if (integralSum > integralLimit) integralSum = integralLimit;
+        if (integralSum < -integralLimit) integralSum = -integralLimit;
 
         // Derivative with low-pass on error change
         double rawDeriv = (error - lastError) / dt;
-        double deriv = activeDerivativeAlpha * lastDerivativeEstimate + (1.0 - activeDerivativeAlpha) * rawDeriv;
+        double deriv = derivativeAlpha * lastDerivativeEstimate + (1.0 - derivativeAlpha) * rawDeriv;
         lastDerivativeEstimate = deriv;
 
         // Dynamic feedforward based on battery voltage and measured max ticks/sec
         double voltage = getBatteryVoltage();
-        double maxTicksPerSec = (voltage / activeFfReferenceVoltage) * activeFfReferenceMaxTicksPerSec;
+        double maxTicksPerSec = (voltage / ffReferenceVoltage) * ffReferenceMaxTicksPerSec;
         if (maxTicksPerSec < 1e-3) maxTicksPerSec = 1e-3;
         double targetTicksPerSec = (targetRpm * TICKS_PER_REV) / 60.0;
-        double ff = (targetTicksPerSec / maxTicksPerSec) * activeKf; // kF is a gain on the fraction
+        double ff = (targetTicksPerSec / maxTicksPerSec) * kF;
 
         // PIDF output
-        double out = ff + (activeKp * error) + (activeKi * integralSum) + (activeKd * deriv);
+        double out = ff + (kP * error) + (kI * integralSum) + (kD * deriv);
 
         // Clamp to [-1, 1]
         out = Math.max(-1.0, Math.min(1.0, out));
@@ -262,7 +168,7 @@ public class FlywheelController {
         if (!shooterOn) out = 0.0;
 
         // Optional power smoothing (alpha=1 => no smoothing)
-        double smoothedOut = activePowerSmoothingAlpha * out + (1.0 - activePowerSmoothingAlpha) * lastAppliedPower;
+        double smoothedOut = powerSmoothingAlpha * out + (1.0 - powerSmoothingAlpha) * lastAppliedPower;
 
         // Apply to motors (shooter2 uses motor direction for opposite spin)
         try {
@@ -283,17 +189,11 @@ public class FlywheelController {
         lastError = error;
 
         // At-target detection (rising edge sets justReachedTargetFlag)
-        double activeTolerance = getActiveRpmTolerance();
-        boolean atTargetNow = Math.abs(error) <= activeTolerance;
+        boolean atTargetNow = Math.abs(error) <= rpmTolerance;
         if (atTargetNow && !lastAtTarget) {
             justReachedTargetFlag = true;
         }
         lastAtTarget = atTargetNow;
-
-        // --- Telemetry: show which coefficient set is active ---
-        if (telemetry != null) {
-            telemetry.addData("PIDF Mode", usingFarCoefficients ? "FAR" : "CLOSE");
-        }
     }
 
     private double getBatteryVoltage() {
@@ -322,31 +222,16 @@ public class FlywheelController {
         return (ticksPerSecond * 60.0) / TICKS_PER_REV;
     }
 
-    // Convenience: set close/far modes
-    public void setCloseMode() { setTargetRpm(closeRPM); }
-    public void setFarMode()   { setTargetRpm(farRPM); }
-
     // --- Legacy API shims (for existing callers) ---
     public void setTargetRPM(double rpm) { setTargetRpm(rpm); }
     public double getTargetRPM() { return getTargetRpm(); }
     public void adjustTargetRPM(double delta) { setTargetRpm(Math.max(0.0, targetRpm + delta)); }
-    public void setModeFar(boolean far) { setTargetRpm(far ? farRPM : closeRPM); }
     public void toggleShooterOn() { shooterOn = !shooterOn; }
     public void setShooterOn(boolean on) { shooterOn = on; }
     public boolean isShooterOn() { return shooterOn; }
     public double getCurrentRPM() { return currentRpm; }
     public double getLastAppliedPower() { return lastAppliedPower; }
     public boolean isAtTarget() { return isAtSpeed(); }
-
-    /**
-     * Returns true if currently using FAR coefficients, false if using CLOSE coefficients.
-     */
-    public boolean isUsingFarCoefficients() { return usingFarCoefficients; }
-
-    /**
-     * Returns the current RPM switch threshold.
-     */
-    public double getRpmSwitchThreshold() { return RPM_SWITCH_THRESHOLD; }
 
     public boolean justReachedTarget() {
         if (justReachedTargetFlag) {
@@ -356,27 +241,12 @@ public class FlywheelController {
         return false;
     }
 
-    /**
-     * Preserve the left-trigger behavior from the prior controller:
-     * - on press:  save previous target and set low intake target
-     * - on release: restore previous target and shooter state
-     *
-     * FIX: Actually restore savedTargetBeforeTrigger on release.
-     * Previously the saved RPM was never applied back, so the
-     * flywheel stayed at whatever RPM was set during the trigger
-     * press.
-     */
+    /** Forces the shooter on while the trigger is held, then restores its prior state. */
     public void handleLeftTrigger(boolean leftTriggerNow) {
         if (leftTriggerNow && !leftTriggerLast) {
-            savedTargetBeforeTrigger = targetRpm;
             savedShooterOnBeforeTrigger = shooterOn;
             shooterOn = true;
         } else if (!leftTriggerNow && leftTriggerLast) {
-            // FIX: restore the saved RPM target
-            if (savedTargetBeforeTrigger >= 0.0) {
-                setTargetRpm(savedTargetBeforeTrigger);
-                savedTargetBeforeTrigger = -1.0;
-            }
             shooterOn = savedShooterOnBeforeTrigger;
             savedShooterOnBeforeTrigger = false;
         }
@@ -391,14 +261,10 @@ public class FlywheelController {
     // Runtime tuning of the tolerance for rumble/vibrate trigger
     public void setTargetToleranceRpm(double tolerance) {
         if (tolerance < 0) tolerance = 0;
-        // Update both CLOSE and FAR tolerances
-        CLOSE_rpmTolerance = tolerance;
-        FAR_rpmTolerance = tolerance;
         rpmTolerance = tolerance;
-        TARGET_TOLERANCE_RPM = tolerance; // keep dashboard in sync if changed programmatically
     }
 
     public double getTargetToleranceRpm() {
-        return getActiveRpmTolerance();
+        return rpmTolerance;
     }
 }
