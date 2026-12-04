@@ -16,9 +16,6 @@ public class GateController {
     private final DcMotor leftIntakeMotor;
     private final DcMotor rightIntakeMotor;
 
-    private final FlywheelPIDF pollenPID;
-    private final FlywheelPIDF nectarPID;
-
     private final double gateOpenPos = 0.67;
     private final double gateClosedPos = 0.485;
 
@@ -37,17 +34,13 @@ public class GateController {
             Servo pollenGateServo,
             Servo nectarGateServo,
             DcMotor leftIntakeMotor,
-            DcMotor rightIntakeMotor,
-            FlywheelPIDF pollenPID,
-            FlywheelPIDF nectarPID) {
+            DcMotor rightIntakeMotor) {
 
         this.pollenGateServo = pollenGateServo;
         this.nectarGateServo = nectarGateServo;
         this.leftIntakeMotor = leftIntakeMotor;
         this.rightIntakeMotor = rightIntakeMotor;
 
-        this.pollenPID = pollenPID;
-        this.nectarPID = nectarPID;
     }
 
     public void setGateClosed(boolean closed) {
@@ -84,8 +77,8 @@ public class GateController {
 
             if (elapsed >= intakeDurationMs) {
 
-                leftIntakeMotor.setPower(0.0);
-                rightIntakeMotor.setPower(0.0);
+                if (leftIntakeMotor != null) leftIntakeMotor.setPower(0.0);
+                if (rightIntakeMotor != null) rightIntakeMotor.setPower(0.0);
 
                 setGateClosed(true);
 
@@ -102,8 +95,8 @@ public class GateController {
 
         setGateClosed(false);
 
-        leftIntakeMotor.setPower(intakeSequencePower);
-        rightIntakeMotor.setPower(intakeSequencePower);
+        if (leftIntakeMotor != null) leftIntakeMotor.setPower(intakeSequencePower);
+        if (rightIntakeMotor != null) rightIntakeMotor.setPower(intakeSequencePower);
 
         startMs = nowMs;
         state = GateCycleState.OPEN_INTAKE;

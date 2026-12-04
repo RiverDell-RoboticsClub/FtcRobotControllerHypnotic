@@ -2,9 +2,9 @@ package org.firstinspires.ftc.teamcode.subsystems.shooting;
 import com.qualcomm.robotcore.hardware.Servo;
 
 public class ClawController {
-    public static final double openPos = 0.62;
-    public static final double closePos = 0.3;
-    public static final long closeMs = 300L;
+    public static final double CLAW_OPEN = 0.62;
+    public static final double CLAW_CLOSED = 0.3;
+    public static final long CLAW_CLOSE_MS = 300L;
 
     private final Servo pollenClaw;
     private final Servo nectarClaw;
@@ -15,22 +15,22 @@ public class ClawController {
 
     public ClawController(Servo pollenClaw, Servo nectarClaw) {
         this.pollenClaw = pollenClaw;
-        pollenClaw.setPosition(closePos);
         this.nectarClaw = nectarClaw;
-        nectarClaw.setPosition(openPos);
+        pollenClaw.setPosition(CLAW_OPEN);
+        nectarClaw.setPosition(CLAW_OPEN);
     }
 
     public void trigger(long nowMs) {
-        pollenClaw.setPosition(openPos);
-        nectarClaw.setPosition(closePos);
+        pollenClaw.setPosition(CLAW_CLOSED);
+        nectarClaw.setPosition(CLAW_CLOSED);
         active = true;
         startMs = nowMs;
     }
 
     public void update(long nowMs) {
-        if (active && nowMs >= startMs + closeMs) {
-            pollenClaw.setPosition(openPos);
-            nectarClaw.setPosition(openPos);
+        if (active && nowMs >= startMs + CLAW_CLOSE_MS) {
+            pollenClaw.setPosition(CLAW_OPEN);
+            nectarClaw.setPosition(CLAW_OPEN);
             active = false;
         }
     }
