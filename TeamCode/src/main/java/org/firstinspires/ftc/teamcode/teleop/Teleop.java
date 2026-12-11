@@ -12,7 +12,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelPIDF;
-import org.firstinspires.ftc.teamcode.subsystems.turret.ImuAlign;
+
 
 @TeleOp(name = "Teleop", group = "Teleop")
 public class Teleop extends OpMode {
@@ -39,7 +39,7 @@ public class Teleop extends OpMode {
     private double yPos;
     private FlywheelPIDF pollenPID;
     private FlywheelPIDF nectarPID;
-    private ImuAlign imuAlign;
+
 
     public void init(){
         // 4 motor drive, 2 motor intake, 2 motor shooter
@@ -69,7 +69,7 @@ public class Teleop extends OpMode {
 
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
-        imuAlign = new ImuAlign();
+
         pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 0);
         nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 0);
         pollenHood.setPosition(pollenHoodMin);
