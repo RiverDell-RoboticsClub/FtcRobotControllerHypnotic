@@ -13,7 +13,7 @@ public class ImuAlign {
         else{
             yShoot = 144-60;
         }
-        if (xPos>72){
+        if (blue){
             xShoot = 144-60;
         }
         else{
