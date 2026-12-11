@@ -11,9 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.subsystems.shooting.ClawController;
 import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelPIDF;
-import org.firstinspires.ftc.teamcode.subsystems.shooting.GateController;
 import org.firstinspires.ftc.teamcode.subsystems.turret.ImuAlign;
 
 @TeleOp(name = "Teleop", group = "Teleop")
@@ -21,7 +19,11 @@ public class Teleop extends OpMode {
 
     private DcMotor frontLeftDrive, backLeftDrive, frontRightDrive, backRightDrive, intakeLeft, intakeRight;
     private DcMotorEx pollenShooter, nectarShooter;
-    private Servo pollenClaw, nectarClaw, pollenGate, nectarGate;
+    private Servo turret, kicker, flowerBar, pollenHood, nectarHood;
+    private final double pollenHoodMin = 0;
+    private final double pollenHoodMax = 1;
+    private final double nectarHoodMin = 0;
+    private final double nectarHoodMax = 1;
 
     private boolean xPressedLast = false;
     private boolean yPressedLast = false;
@@ -38,11 +40,9 @@ public class Teleop extends OpMode {
     private FlywheelPIDF pollenPID;
     private FlywheelPIDF nectarPID;
     private ImuAlign imuAlign;
-    private GateController gateController;
-    private ClawController clawController;
 
     public void init(){
-        // 2 servo gate, 2 servo rotation, 2 servo claw, 4 motor drive, 2 motor intake, 2 motor shooter
+        // 4 motor drive, 2 motor intake, 2 motor shooter
         frontLeftDrive = hardwareMap.get(DcMotor.class, "frontLeft");
         frontRightDrive = hardwareMap.get(DcMotor.class, "frontRight");
         backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
@@ -60,26 +60,27 @@ public class Teleop extends OpMode {
 
         intakeLeft.setDirection(DcMotor.Direction.FORWARD);
         intakeRight.setDirection(DcMotor.Direction.FORWARD);
-
-        pollenClaw = hardwareMap.get(Servo.class, "pollenClaw");
-        nectarClaw = hardwareMap.get(Servo.class, "nectarClaw");
-        pollenGate = hardwareMap.get(Servo.class, "pollenGate");
-        nectarGate = hardwareMap.get(Servo.class, "nectarGate");
+        // 1 servo turret, 1 servo kicker, 1 servo flower bar, 2 servo hoods
+        turret = hardwareMap.get(Servo.class, "turret");
+        kicker = hardwareMap.get(Servo.class, "kicker");
+        flowerBar = hardwareMap.get(Servo.class, "flowerBar");
+        pollenHood = hardwareMap.get(Servo.class, "pollenHood");
+        nectarHood = hardwareMap.get(Servo.class, "nectarHood");
 
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
         imuAlign = new ImuAlign();
-        clawController = new ClawController(pollenClaw, nectarClaw);
-        gateController = new GateController(pollenGate, nectarGate, intakeLeft, intakeRight, pollenPID, nectarPID);
         pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 0);
         nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 0);
+        pollenHood.setPosition(pollenHoodMin);
+        nectarHood.setPosition(nectarHoodMin);
     }
 
 
     public void loop() {
         long nowMs = System.currentTimeMillis();
 
-        double y = gamepad1.left_stick_y;//this
+        double y = gamepad1.left_stick_y;
         double x = gamepad1.left_stick_x;
         double rx = gamepad1.right_stick_x;
 
@@ -97,14 +98,13 @@ public class Teleop extends OpMode {
         boolean yNow = gamepad1.y || gamepad2.y;
 
         if (yNow && !yPressedLast) {
-            intakeOn = !intakeOn;
-
-            if (!gateController.isBusy()) {
-                gateController.startIntakeSequence(nowMs);
-            }
         }
-
         yPressedLast = yNow;
+        if (gamepad1.right_trigger_pressed) {
+            intakeOn = true;
+        } else {
+            intakeOn = false;
+        }
 
         // REVERSE (only while intake is off and left trigger is held)
         boolean reverseHeld = gamepad1.left_trigger > TRIGGER_THRESHOLD
@@ -152,28 +152,20 @@ public class Teleop extends OpMode {
         dPadRPressedLast = dPadRNow;
 
         //Shoot sequences
-        boolean shouldTriggerClaw = gateController.update(nowMs);
-        if (shouldTriggerClaw) clawController.trigger(nowMs);
 
         boolean xNow = gamepad1.x || gamepad2.x;
-        if (xNow && !xPressedLast) clawController.trigger(nowMs);
+        if (xNow && !xPressedLast) ;
         xPressedLast = xNow;
 
-        clawController.update(nowMs);
         boolean aNow = gamepad1.a || gamepad2.a;
-        if (aNow && !aPressedLast && !gateController.isBusy()) {
-            gateController.startIntakeSequence(nowMs);
+        if (aNow && !aPressedLast ) {
+
         }
         aPressedLast = aNow;
 
         //shooter
-        if (gateController.isBusy()) {
-            pollenPID.runPID(pollenShooter);
-            nectarPID.runPID(nectarShooter);
-        } else {
-            pollenShooter.setPower(0);
-            nectarShooter.setPower(0);
-        }
+        pollenPID.runPID(pollenShooter);
+        nectarPID.runPID(nectarShooter);
 
         // Odometry Code
         driver.update();
