@@ -42,7 +42,14 @@ public class FlywheelPIDF {
             curVelocity = flywheelMotor.getVelocity();
 
     }
-    public void incrementTargetVelocity(double increment){
+    public void incrementTargetVelocity(double increment) {
         targetVelocity = targetVelocity + increment;
+    }
+    public void setTargetVelocity(double Velocity) {
+        targetVelocity = Velocity;
+    }
+
+    public double getTargetVelocity() {
+        return targetVelocity;
     }
 }

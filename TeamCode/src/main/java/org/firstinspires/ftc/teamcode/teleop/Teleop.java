@@ -3,9 +3,9 @@ package org.firstinspires.ftc.teamcode.teleop;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -19,16 +19,21 @@ public class Teleop extends OpMode {
 
     private DcMotor frontLeftDrive, backLeftDrive, frontRightDrive, backRightDrive, intakeLeft, intakeRight;
     private DcMotorEx pollenShooter, nectarShooter;
-    private Servo turret, kicker, flowerBar, pollenHood, nectarHood;
-    private final double pollenHoodMin = 0;
-    private final double pollenHoodMax = 1;
-    private final double nectarHoodMin = 0;
-    private final double nectarHoodMax = 1;
+    private Servo turret, flowerBar, pollenHood, nectarHood;
+    private CRServo kicker;
+    private final double pollenHoodDown = 0;
+    private final double pollenHoodUp = 1;
+    private final double nectarHoodDown = 1;
+    private final double nectarHoodUp = 0;
 
+    private double pollenSavedVelocity = 0;
+    private double nectarSavedVelocity = 0;
+    private boolean shootersOn = true;
     private boolean xPressedLast = false;
     private boolean yPressedLast = false;
     private boolean aPressedLast = false;
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
+    private boolean dPad1DPressedLast;
     private boolean intakeOn = true;      // replaces the intakePower toggle
     private static final double INTAKE_POWER = 1.0;
     private static final double TRIGGER_THRESHOLD = 0.2;
@@ -48,9 +53,9 @@ public class Teleop extends OpMode {
         backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
         backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
 
-        frontLeftDrive.setDirection(DcMotor.Direction.FORWARD);
+        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         backLeftDrive.setDirection(DcMotor.Direction.FORWARD);
-        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
         intakeLeft = hardwareMap.get(DcMotor.class, "intakeLeft");
@@ -62,7 +67,7 @@ public class Teleop extends OpMode {
         intakeRight.setDirection(DcMotor.Direction.FORWARD);
         // 1 servo turret, 1 servo kicker, 1 servo flower bar, 2 servo hoods
         turret = hardwareMap.get(Servo.class, "turret");
-        kicker = hardwareMap.get(Servo.class, "kicker");
+        kicker = hardwareMap.get(CRServo.class, "kicker");
         flowerBar = hardwareMap.get(Servo.class, "flowerBar");
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
@@ -70,10 +75,13 @@ public class Teleop extends OpMode {
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
 
-        pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 0);
-        nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 0);
-        pollenHood.setPosition(pollenHoodMin);
-        nectarHood.setPosition(nectarHoodMin);
+        pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 100);
+        nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 100);
+        pollenHood.setPosition(pollenHoodDown);
+        nectarHood.setPosition(nectarHoodDown);
+
+        pollenSavedVelocity = pollenPID.getTargetVelocity();
+        nectarSavedVelocity = nectarPID.getTargetVelocity();
     }
 
 
@@ -167,6 +175,25 @@ public class Teleop extends OpMode {
         pollenPID.runPID(pollenShooter);
         nectarPID.runPID(nectarShooter);
 
+        // Shooter ON/OFF toggle using Gamepad 1 D-pad DOWN
+        boolean dPad1DNow = gamepad1.dpad_down;
+        if (dPad1DNow && !dPad1DPressedLast) {
+            shootersOn = !shootersOn;
+            if (shootersOn) {
+                // Restore saved shooter velocities
+                pollenPID.setTargetVelocity(pollenSavedVelocity);
+                nectarPID.setTargetVelocity(nectarSavedVelocity);
+            } else {
+                // Save current velocities before turning off
+                pollenSavedVelocity = pollenPID.getTargetVelocity();
+                nectarSavedVelocity = nectarPID.getTargetVelocity();
+                // Stop both shooters
+                pollenPID.setTargetVelocity(0);
+                nectarPID.setTargetVelocity(0);
+            }
+        }
+        dPad1DPressedLast = dPad1DNow;
+
         // Odometry Code
         driver.update();
         position = driver.getPosition();
@@ -189,6 +216,10 @@ public class Teleop extends OpMode {
 
         telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
         telemetry.addData("Distance to Target", distanceToTarget);
+
+        telemetry.addData("Shooters", shootersOn ? "ON" : "OFF");
+        telemetry.addData("Pollen Target", pollenPID.getTargetVelocity());
+        telemetry.addData("Nectar Target", nectarPID.getTargetVelocity());
         telemetry.update();
     }
 }
