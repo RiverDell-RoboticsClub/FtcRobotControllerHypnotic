@@ -2,6 +2,8 @@ repositories {
     mavenCentral()
     google() // Needed for androidx
     maven { url 'https://repo.dairy.foundation/releases/'}
+    maven { url = "https://mymaven.bylazar.com/releases" } // Panels (live tuning dashboard)
+    maven { url = 'https://jitpack.io' } // FtcAutoTune
 }
 
 dependencies {
@@ -17,5 +19,10 @@ dependencies {
     implementation 'com.pedropathing:revhub:3.0.2'
     implementation 'com.pedropathing:tuning:1.0.3'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
+    implementation "com.bylazar:configurables:1.0.5"
+    implementation 'com.bylazar:fullpanels:1.0.12'
+    // https://ftcautotune.dev/ (JitPack, published under its custom dev.ftcautotune group).
+    implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-core:v1.4.3'
+    implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-ftc:v1.4.3'
 }
 
