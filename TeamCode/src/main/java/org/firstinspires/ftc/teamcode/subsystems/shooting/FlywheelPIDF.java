@@ -35,11 +35,20 @@ public class FlywheelPIDF {
     }
     public void runPID(DcMotorEx flywheelMotor) {
 //set new pidf coefficients
-            PIDFCoefficients pidfCoefficients = new PIDFCoefficients(Kp,0,Kd,Kf);
+            PIDFCoefficients pidfCoefficients = new PIDFCoefficients(Kp,Ki,Kd,Kf);
             flywheelMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,pidfCoefficients);
 
             flywheelMotor.setVelocity(targetVelocity);
             curVelocity = flywheelMotor.getVelocity();
+
+    }
+    public void runPIDByPIDF(DcMotorEx flywheelMotor, double Kp, double Ki, double Kd, double Kf) {
+//set new pidf coefficients
+        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(Kp,Ki,Kd,Kf);
+        flywheelMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,pidfCoefficients);
+
+        flywheelMotor.setVelocity(targetVelocity);
+        curVelocity = flywheelMotor.getVelocity();
 
     }
     public void incrementTargetVelocity(double increment) {

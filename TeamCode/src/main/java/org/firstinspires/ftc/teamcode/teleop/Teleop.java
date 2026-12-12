@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.teleop;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelPIDF;
 
 
+@Configurable
 @TeleOp(name = "Teleop", group = "Teleop")
 public class Teleop extends OpMode {
 
@@ -25,7 +27,14 @@ public class Teleop extends OpMode {
     private final double pollenHoodUp = 1;
     private final double nectarHoodDown = 1;
     private final double nectarHoodUp = 0;
-
+    private double pollenKp = 0;
+    private double pollenKi = 0;
+    private double pollenKd = 0;
+    private double pollenKf = 100;
+    private double nectarKp = 0;
+    private double nectarKi = 0;
+    private double nectarKd = 0;
+    private double nectarKf = 100;
     private double pollenSavedVelocity = 0;
     private double nectarSavedVelocity = 0;
     private boolean shootersOn = true;
@@ -75,8 +84,8 @@ public class Teleop extends OpMode {
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
 
-        pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 100);
-        nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 100);
+        pollenPID = new FlywheelPIDF(pollenShooter,pollenKp,pollenKi,pollenKd,pollenKf);
+        nectarPID = new FlywheelPIDF(nectarShooter,nectarKp,nectarKi,nectarKd,nectarKf);
         pollenHood.setPosition(pollenHoodDown);
         nectarHood.setPosition(nectarHoodDown);
 
@@ -172,8 +181,8 @@ public class Teleop extends OpMode {
         aPressedLast = aNow;
 
         //shooter
-        pollenPID.runPID(pollenShooter);
-        nectarPID.runPID(nectarShooter);
+        pollenPID.runPIDByPIDF(pollenShooter,pollenKp,pollenKi,pollenKd,pollenKf);
+        nectarPID.runPIDByPIDF(nectarShooter,nectarKp,nectarKi,nectarKd,nectarKf);
 
         // Shooter ON/OFF toggle using Gamepad 1 D-pad DOWN
         boolean dPad1DNow = gamepad1.dpad_down;
