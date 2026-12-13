@@ -21,14 +21,16 @@ public class ImuAlign {
         }
         double xOffset = xPos-xShoot;
         double yOffset = yPos-yShoot;
-        angleShoot=Math.atan2(Math.abs(xOffset),Math.abs(yOffset));
+        // Signed offsets (not Math.abs) so the angle knows left vs right.
+        angleShoot=Math.atan2(xOffset,yOffset);
         distanceToTarget = Math.hypot(xOffset, yOffset);
     }
     public double target(){
         return distanceToTarget*distanceToRPMConstant;
     }
     public double getTurretAngle(){
-        return angleShoot*(93/130);
+        // 93.0/130.0, not 93/130: integer division made this always 0.
+        return angleShoot*(93.0/130.0);
     }
 }
 
