@@ -1,53 +1,61 @@
 package org.firstinspires.ftc.teamcode.tuning.autotune;
 
 /**
- * Converts FtcAutoTune gains into REV hub PIDF gains.
+ * Converts FtcAutoTune's gains into FlywheelController units (same conversion as BioHORS).
  *
- * WHY A CONVERSION: FtcAutoTune thinks in "power" units:
- *     power = kP * errorTicksPerSec + kF * targetTicksPerSec   (power is -1..1)
- * The REV hub's built-in velocity PIDF (what FlywheelPIDF sets with
- * setPIDFCoefficients) thinks in "32767 = full power" units. That is why
- * REV's own tuning formula is F = 32767 / maxTicksPerSecond.
- * So every hub gain is just the FtcAutoTune gain multiplied by 32767.
+ * FtcAutoTune works in encoder ticks/s with a plain feedforward:
+ *   power = kP * errTicks + kD * dErrTicks/dt + kF * targetTicks          (at the sweep's voltage)
+ * FlywheelController works in flywheel RPM with a voltage-scaled feedforward:
+ *   power = kP * errRpm + kD * dErrRpm/dt + kF * targetTicks / (maxTicksPerSec * vBattery / vRef)
  *
- * BEGINNERS: you do not need to do this math yourself. The AutoTune OpMode
- * prints a ready-to-paste line for TeleOp when the test finishes.
+ * One RPM is ticksPerRev / 60 ticks/s, so kP and kD scale by that factor. With kF = 1 and
+ * vRef = 12 V, the two feedforwards agree at the sweep voltage when
+ *   maxTicksPerSec = (1 / kF_autotune) * (12 / vSweep)
+ * and from there FlywheelController's voltage scaling takes over as the battery drains.
  */
 public final class AutoTuneGains {
 
-    /** REV hub output scale: 32767 means full power. */
-    public static final double HUB_FULL_POWER = 32767.0;
+    public static final double V_REF = 12.0;
 
-    private AutoTuneGains() {}
+    private AutoTuneGains() {
+    }
 
-    /** One gain set in REV hub PIDF units (what FlywheelPIDF takes). */
-    public static final class HubGains {
+    /** One gain set in FlywheelController units. */
+    public static final class Converted {
         public final double kP;
         public final double kI;
         public final double kD;
-        public final double kF;
+        /** FlywheelController ffReferenceMaxTicksPerSec, at {@link #V_REF}. */
+        public final double ffReferenceMaxTicksPerSec;
 
-        HubGains(double kP, double kI, double kD, double kF) {
+        Converted(double kP, double kI, double kD, double ffReferenceMaxTicksPerSec) {
             this.kP = kP;
             this.kI = kI;
             this.kD = kD;
-            this.kF = kF;
+            this.ffReferenceMaxTicksPerSec = ffReferenceMaxTicksPerSec;
         }
     }
 
-    /** Convert FtcAutoTune power-unit gains to REV hub PIDF gains. */
-    public static HubGains toHubGains(double kP, double kI, double kD, double kF) {
-        return new HubGains(kP * HUB_FULL_POWER, kI * HUB_FULL_POWER,
-                kD * HUB_FULL_POWER, kF * HUB_FULL_POWER);
+    /**
+     * @param kP          FtcAutoTune kP, power per (ticks/s) of error
+     * @param kI          FtcAutoTune kI, power per (ticks/s * s) of error
+     * @param kD          FtcAutoTune kD, power per (ticks/s per s) of error
+     * @param kF          FtcAutoTune kF, power per ticks/s of target
+     * @param ticksPerRev encoder ticks per flywheel revolution
+     * @param vSweep      mean battery voltage during the kF sweep, volts
+     */
+    public static Converted convert(double kP, double kI, double kD, double kF,
+                                    double ticksPerRev, double vSweep) {
+        if (!(kF > 0) || !(vSweep > 0) || !(ticksPerRev > 0)) {
+            throw new IllegalArgumentException("kF, vSweep and ticksPerRev must be positive");
+        }
+        double ticksPerSecPerRpm = ticksPerRev / 60.0;
+        return new Converted(kP * ticksPerSecPerRpm, kI * ticksPerSecPerRpm, kD * ticksPerSecPerRpm,
+                (1.0 / kF) * (V_REF / vSweep));
     }
 
-    /** Ticks/sec for a flywheel speed in RPM (used for the relay deadband). */
+    /** ticks/s for a flywheel speed in RPM. */
     public static double rpmToTicksPerSec(double rpm, double ticksPerRev) {
         return rpm * ticksPerRev / 60.0;
-    }
-
-    /** RPM for a flywheel speed in ticks/sec (telemetry only). */
-    public static double ticksPerSecToRpm(double ticksPerSec, double ticksPerRev) {
-        return ticksPerSec * 60.0 / ticksPerRev;
     }
 }
