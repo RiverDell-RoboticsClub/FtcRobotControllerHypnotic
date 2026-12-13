@@ -2,6 +2,7 @@ repositories {
     mavenCentral()
     google() // Needed for androidx
     maven { url 'https://repo.dairy.foundation/releases/'}
+    maven { url = 'https://jitpack.io' } // FtcAutoTune is published on JitPack
 }
 
 dependencies {
@@ -17,4 +18,8 @@ dependencies {
     implementation 'com.pedropathing:revhub:3.0.2'
     implementation 'com.pedropathing:tuning:1.0.3'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
+    // FtcAutoTune velocity PIDF tuner (https://ftcautotune.dev/), v1.4.3.
+    // Used only by the tuning/autotune OpModes; TeleOp does not need it to run.
+    implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-core:v1.4.3'
+    implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-ftc:v1.4.3'
 }
