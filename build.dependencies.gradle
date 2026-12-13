@@ -24,6 +24,5 @@ dependencies {
     implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-core:v1.4.3'
     implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-ftc:v1.4.3'
     // Panels: lets FlywheelController gains/targets be edited live (@Configurable).
-    implementation 'com.bylazar:configurables:1.0.5'
-    implementation 'com.bylazar:fullpanels:1.0.20'
+    implementation 'com.bylazar:fullpanels:1.0.15'   // Panels SDK 12 build, same version BioHORS runs
 }
