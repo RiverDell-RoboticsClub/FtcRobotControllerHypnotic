@@ -24,8 +24,11 @@ public class Teleop extends OpMode {
     private final double pollenHoodDown = 0;
     private final double pollenHoodUp = 1;
     private final double nectarHoodDown = 1;
-    private final double nectarHoodUp = 0;
+    private final double flowerBarUp = 0.0;
+    private final double flowerBarDown = 1.0;
 
+    private boolean flowerBarDownState = false;
+    private boolean flowerBarPressedLast = false;
     private double pollenSavedVelocity = 0;
     private double nectarSavedVelocity = 0;
     private boolean shootersOn = true;
@@ -35,7 +38,9 @@ public class Teleop extends OpMode {
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
     private boolean dPad1DPressedLast;
     private boolean intakeOn = true;      // replaces the intakePower toggle
-    private static final double INTAKE_POWER = 1.0;
+    private double intakePower = 0;
+    private double kickerPower = 0;
+    private static final double KICKER_POWER = 0;
     private static final double TRIGGER_THRESHOLD = 0.2;
     private GoBildaPinpointDriver driver;
     private Pose2D position;
@@ -82,6 +87,8 @@ public class Teleop extends OpMode {
 
         pollenSavedVelocity = pollenPID.getTargetVelocity();
         nectarSavedVelocity = nectarPID.getTargetVelocity();
+
+        flowerBar.setPosition(flowerBarUp);
     }
 
 
@@ -89,10 +96,13 @@ public class Teleop extends OpMode {
         long nowMs = System.currentTimeMillis();
 
         double y = gamepad1.left_stick_y;
-        double x = gamepad1.left_stick_x;
-        double rx = gamepad1.right_stick_x;
+        double x = -gamepad1.left_stick_x;
+        double rx = -gamepad1.right_stick_x;
 
-        double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
+        double denominator = Math.max(
+                Math.abs(y) + Math.abs(x) + Math.abs(rx), 1
+        );
+
         double frontLeftPower = (y + x + rx) / denominator;
         double backLeftPower = (y - x + rx) / denominator;
         double frontRightPower = (y - x - rx) / denominator;
@@ -102,40 +112,34 @@ public class Teleop extends OpMode {
         frontRightDrive.setPower(frontRightPower);
         backLeftDrive.setPower(backLeftPower);
         backRightDrive.setPower(backRightPower);
+        // Intake controls
 
-        boolean yNow = gamepad1.y || gamepad2.y;
+        // Intake Controls
 
-        if (yNow && !yPressedLast) {
+        if (gamepad1.right_trigger > 0.2) {
+
+            // RIGHT TRIGGER = REVERSE
+            intakeLeft.setPower(-1.0);
+            intakeRight.setPower(-1.0);
+            kicker.setPower(-1.0);
+
         }
-        yPressedLast = yNow;
-        if (gamepad1.right_trigger_pressed) {
-            intakeOn = true;
-        } else {
-            intakeOn = false;
-        }
+        else if (gamepad1.left_trigger > 0.2) {
 
-        // REVERSE (only while intake is off and left trigger is held)
-        boolean reverseHeld = gamepad1.left_trigger > TRIGGER_THRESHOLD
-                || gamepad2.left_trigger > TRIGGER_THRESHOLD;
+            // LEFT TRIGGER = FORWARD
+            intakeLeft.setPower(1.0);
+            intakeRight.setPower(1.0);
+            kicker.setPower(1.0);
 
-        double intakePower = INTAKE_POWER;
-        if (intakeOn) {
-            if (gamepad1.right_trigger_pressed) {
-                intakeLeft.setDirection(DcMotor.Direction.REVERSE);
-                intakeRight.setDirection(DcMotor.Direction.REVERSE);
-                intakePower = INTAKE_POWER;
-            }else{
-                    intakeLeft.setDirection(DcMotor.Direction.FORWARD);
-                    intakeRight.setDirection(DcMotor.Direction.FORWARD);
-                    intakePower = INTAKE_POWER;
-
-            }
         }
         else {
-            intakePower = 0;
+
+            // NOTHING PRESSED = STOP
+            intakeLeft.setPower(0);
+            intakeRight.setPower(0);
+            kicker.setPower(0);
+
         }
-        intakeLeft.setPower(intakePower);
-        intakeRight.setPower(intakePower);
 
         //Set target Velocity
         boolean dPadUNow = gamepad2.dpad_up;
@@ -159,17 +163,20 @@ public class Teleop extends OpMode {
         }
         dPadRPressedLast = dPadRNow;
 
-        //Shoot sequences
+        // Flower Bar Toggle
+        boolean flowerBarPressed = gamepad2.a;
 
-        boolean xNow = gamepad1.x || gamepad2.x;
-        if (xNow && !xPressedLast) ;
-        xPressedLast = xNow;
-
-        boolean aNow = gamepad1.a || gamepad2.a;
-        if (aNow && !aPressedLast ) {
-
+        if (flowerBarPressed && !flowerBarPressedLast) {
+            flowerBarDownState = !flowerBarDownState;
         }
-        aPressedLast = aNow;
+
+        flowerBarPressedLast = flowerBarPressed;
+
+        if (flowerBarDownState) {
+            flowerBar.setPosition(flowerBarDown);
+        } else {
+            flowerBar.setPosition(flowerBarUp);
+        }
 
         //shooter
         pollenPID.runPID(pollenShooter);
