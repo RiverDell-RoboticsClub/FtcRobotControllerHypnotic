@@ -4,8 +4,10 @@ import com.aaravdhawan25.pidautotuner.ftc.PIDMaster;
 import com.aaravdhawan25.pidautotuner.ftc.dashboard.AutoTuneTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.RobotLog;
 
+import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelController;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -14,99 +16,108 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * FtcAutoTune's velocity PIDF tuner (https://ftcautotune.dev/) on one
- * Hypnotic flywheel. This is the shared test; PollenFlywheelAutoTune and
- * NectarFlywheelAutoTune just say which wheel to spin.
+ * FtcAutoTune's velocity PIDF tuner (https://ftcautotune.dev/) on one Hypnotic flywheel, with the
+ * result converted into FlywheelController units, ready to paste over the CLOSE_/FAR_ gain fields
+ * (or type into Panels live). Same setup BioHORS (33950) runs on its shooters.
  *
- * HOW TO RUN IT
- *   ROBOT ON BLOCKS OR IN A CLEAR AREA, NO BALLS LOADED. The relay test
- *   drives the flywheel bang-bang, full forward and full reverse, around
- *   the target speed. It will be loud and the wheel will shake.
- *   1. Pick "AutoTune Pollen Flywheel" or "AutoTune Nectar Flywheel"
- *      (group "Tuning") on the Driver Station and press INIT.
- *   2. During INIT you may edit TuningConfig on the Pulse dashboard.
- *      Values are read at START; edits after START need a restart.
- *   3. Press START and do not touch the robot. Relay test first
- *      (~10-30 s of oscillation), then a feedforward sweep (~5 s).
- *   4. When it finishes, telemetry prints a paste-ready line like:
- *        pollenPID = new FlywheelPIDF(pollenShooter, P, I, D, F);
- *      Paste that over the matching line in Teleop.init(), replacing the
- *      old (0, 0, 0, 100) gains. The same lines go to the robot log
- *      (tag "FlywheelAutoTune") in case telemetry scrolls away.
- *   5. Hold gamepad1 A to live-test the tuned gains before pasting.
- *      Release A and the motor stops.
+ * ROBOT ON BLOCKS OR IN A CLEAR AREA, NO BALLS LOADED. The relay test drives the flywheel
+ * bang-bang, full forward and full reverse, around the target.
  *
- * The target speed and ticks/rev come from TuningConfig and must match
- * TeleOp (currently 900 ticks/sec, 28 ticks/rev, both wheels).
- * Gains are converted to REV hub units by AutoTuneGains.
+ *   1. Relay test (~10-30 s): the wheel oscillates around the target RPM; Ku and Tu are measured.
+ *   2. Feedforward sweep (~5 s): open loop at each FEEDFORWARD_TEST_POWERS level; kF is fitted.
+ *      The battery voltage is averaged over this phase, so the feedforward can be scaled to 12 V.
+ *   3. Six Ziegler-Nichols candidates in FtcAutoTune units, then the "classic ZN" one (the library's
+ *      velocity default) converted for FlywheelController. Hold gamepad1.A to live-test it with
+ *      FtcAutoTune's own controller (no voltage scaling, no RPM filter), not FlywheelController.
+ *
+ * FlywheelController filters RPM and smooths power; the relay test sees neither, so the pasted
+ * gains can ring a little more than the live test showed. Check the hold in TeleOp before
+ * trusting them in a match.
+ *
+ * Settings: tuning/autotune/TuningConfig. Motor name matches Teleop; target RPM and
+ * ticks/rev come from FlywheelController's Panels fields through the subclass.
  */
 abstract class FlywheelAutoTuneOpMode extends LinearOpMode {
 
-    /** Index of "PD (classic ZN)" in FtcAutoTune's candidate list,
-     *  the library's recommended default for velocity/flywheels. */
+    /** Index of "PD (classic ZN)" in FtcAutoTune's candidate list, its velocity default. */
     static final int CLASSIC_ZN = 4;
 
-    /** "Pollen" or "Nectar" — used in telemetry and the paste line. */
     abstract String label();
 
-    /** Hardware config name, exactly as TeleOp spells it. */
+    /** Gain-field prefix in FlywheelController: "CLOSE" (pollen) or "FAR" (nectar). */
+    abstract String gainPrefix();
+
     abstract String motorName();
 
-    /** Motor direction exactly as TeleOp runs it. TeleOp sets no direction
-     *  on the shooters, so this is FORWARD. If TeleOp ever reverses a
-     *  shooter, change it here too or the gains are for the wrong spin. */
     abstract DcMotorSimple.Direction direction();
 
-    /** TeleOp variable name for the paste line, e.g. "pollenPID". */
-    abstract String pidVariable();
+    abstract double targetRpm();
 
-    /** TeleOp motor variable name for the paste line, e.g. "pollenShooter". */
-    abstract String motorVariable();
+    private VoltageSensor battery;
 
     @Override
     public void runOpMode() {
         telemetry = new AutoTuneTelemetry(hardwareMap, telemetry);
+        try {
+            battery = hardwareMap.voltageSensor.iterator().next();
+        } catch (Exception ignored) {
+        }
 
-        double targetTicks = TuningConfig.TARGET_TICKS_PER_SEC;
-        double ticksPerRev = TuningConfig.TICKS_PER_REV;
+        double ticksPerRev = FlywheelController.TICKS_PER_REV;
+        double targetTicksPerSec = AutoTuneGains.rpmToTicksPerSec(targetRpm(), ticksPerRev);
 
         telemetry.addLine("=== FtcAutoTune: " + label() + " flywheel ===");
         telemetry.addLine("Robot on blocks, NO BALLS loaded.");
         telemetry.addData("Motor", "%s (%s)", motorName(), direction());
-        telemetry.addData("Target", "%.0f ticks/s (about %.0f RPM), from TuningConfig",
-                targetTicks, AutoTuneGains.ticksPerSecToRpm(targetTicks, ticksPerRev));
+        telemetry.addData("Target", "%.0f RPM (%.1f ticks/s), from FlywheelController",
+                targetRpm(), targetTicksPerSec);
         telemetry.addLine("TuningConfig is read at START: edit it on Pulse now.");
         telemetry.addLine("Edits after START need a restart of this OpMode.");
         telemetry.addLine("Press START. The relay test runs automatically.");
         telemetry.update();
 
-        // INIT phase: nothing spins yet.
+        // INIT phase: nothing spins yet. This is when you may edit TuningConfig
+        // values on the Pulse dashboard; they are read once, right after START.
         waitForStart();
         if (isStopRequested()) return;
 
-        // Built after START so TuningConfig edits made during INIT count.
+        // Built after START so TuningConfig edits made during INIT are the ones the test runs with.
         PIDMaster pid = new PIDMaster(
                 hardwareMap, motorName(), direction() == DcMotorSimple.Direction.REVERSE, false,
-                targetTicks,
+                targetTicksPerSec,
                 AutoTuneGains.rpmToTicksPerSec(TuningConfig.VELOCITY_HYSTERESIS_RPM, ticksPerRev),
                 TuningConfig.RELAY_AMPLITUDE, TuningConfig.CYCLES_TO_COLLECT, TuningConfig.CYCLES_TO_IGNORE,
                 TuningConfig.RELAY_TEST_TIMEOUT_S, TuningConfig.FEEDFORWARD_TEST_POWERS,
                 TuningConfig.FEEDFORWARD_SETTLE_TIME_S, TuningConfig.TUNE_INTEGRAL_TERM,
                 ticksPerRev);
-        // PIDMaster's relay timeout counts from INIT, so restart the clock.
+        // PIDMaster's relay timeout is checked against getRuntime(), which counts from INIT.
         resetRuntime();
 
-        // Run the test: relay oscillation first, then feedforward sweep.
+        // Run the test: relay oscillation first, then the feedforward sweep.
+        // While the sweep runs, average the battery voltage — the printed
+        // feedforward numbers are scaled from that voltage to 12 V, which is
+        // what lets FlywheelController compensate as the battery drains.
+        double voltSum = 0;
+        int voltCount = 0;
         while (opModeIsActive() && !pid.isTuningComplete()) {
             pid.tuningStep(getRuntime());
+            if ("FEEDFORWARD_SWEEP".equals(pid.getSnapshot().optString("phase"))) {
+                double v = volts();
+                if (v > 0) {
+                    voltSum += v;
+                    voltCount++;
+                }
+            }
             for (String line : pid.getTelemetryLines()) telemetry.addLine(line);
             telemetry.update();
         }
 
-        // Convert the winning candidate to hub gains and build the paste line.
+        // Test finished. Convert the winning candidate into FlywheelController
+        // units and print paste-ready lines (telemetry + robot log).
         List<String> paste = new ArrayList<>();
         if (pid.isTuningSuccessful()) {
-            paste = pasteLines(pid.getSnapshot());
+            paste = pasteLines(pid.getSnapshot(), ticksPerRev,
+                    voltCount > 0 ? voltSum / voltCount : Double.NaN);
             for (String l : paste) RobotLog.ii("FlywheelAutoTune", l);
         }
 
@@ -116,10 +127,10 @@ abstract class FlywheelAutoTuneOpMode extends LinearOpMode {
             } else {
                 for (String line : pid.getResultTelemetryLines()) telemetry.addLine(line);
                 telemetry.addLine();
-                telemetry.addLine("=== Paste over the " + pidVariable() + " line in Teleop.init() ===");
-                telemetry.addLine("(also in the robot log, tag FlywheelAutoTune)");
+                telemetry.addLine("=== Paste into FlywheelController (also in the robot log, tag FlywheelAutoTune) ===");
                 for (String l : paste) telemetry.addLine(l);
-                // Hold A to live-test with the library's own controller.
+                // Hold A to live-test the tuned gains with the library's own
+                // controller before pasting. Release = motor stops.
                 if (gamepad1.a) {
                     telemetry.addLine();
                     for (String line : pid.liveTestStep(getRuntime())) telemetry.addLine(line);
@@ -132,24 +143,41 @@ abstract class FlywheelAutoTuneOpMode extends LinearOpMode {
         pid.stop();
     }
 
-    /** Builds the paste-ready TeleOp line from the classic-ZN candidate. */
-    private List<String> pasteLines(JSONObject snap) {
+    /**
+     * Builds the lines to paste over the CLOSE_/FAR_ fields in
+     * FlywheelController (or type into Panels). ffReferenceVoltage is always
+     * 12.0 from AutoTune — paste it too, it pairs with the max-ticks number.
+     */
+    private List<String> pasteLines(JSONObject snap, double ticksPerRev, double vSweep) {
         List<String> out = new ArrayList<>();
         JSONArray candidates = snap.optJSONArray("candidates");
         double kF = snap.optDouble("kF", Double.NaN);
-        if (candidates == null || candidates.length() <= CLASSIC_ZN || !(kF > 0)) {
-            out.add("// " + label() + ": no usable result from the sweep; nothing to paste.");
-            out.add("// Check the wheel can reach the target speed, then run it again.");
+        if (candidates == null || candidates.length() <= CLASSIC_ZN || !(kF > 0) || !(vSweep > 0)) {
+            out.add("// " + label() + ": no usable kF or battery reading from the sweep; nothing to paste.");
             return out;
         }
         JSONObject c = candidates.optJSONObject(CLASSIC_ZN);
-        AutoTuneGains.HubGains g = AutoTuneGains.toHubGains(
-                c.optDouble("kP"), c.optDouble("kI"), c.optDouble("kD"), kF);
+        AutoTuneGains.Converted g = AutoTuneGains.convert(c.optDouble("kP"), c.optDouble("kI"),
+                c.optDouble("kD"), kF, ticksPerRev, vSweep);
+        String p = gainPrefix();
         out.add(String.format(Locale.ROOT,
-                "// %s gains from FtcAutoTune v1.4.3 (%s candidate, target %.0f ticks/s).",
-                label(), c.optString("label"), TuningConfig.TARGET_TICKS_PER_SEC));
-        out.add(String.format(Locale.ROOT, "%s = new FlywheelPIDF(%s, %.4f, %.4f, %.4f, %.4f);",
-                pidVariable(), motorVariable(), g.kP, g.kI, g.kD, g.kF));
+                "// %s: CALIBRATED FROM ROBOT by FtcAutoTune v1.4.3, %s candidate, Ku %.6f Tu %.4f s, "
+                        + "kF sweep at %.2f V",
+                label(), c.optString("label"), snap.optDouble("ku"), snap.optDouble("tu"), vSweep));
+        out.add(String.format(Locale.ROOT, "%s_ffReferenceVoltage = %.1f;", p, AutoTuneGains.V_REF));
+        out.add(String.format(Locale.ROOT, "%s_ffReferenceMaxTicksPerSec = %.1f;", p, g.ffReferenceMaxTicksPerSec));
+        out.add(String.format(Locale.ROOT, "%s_kF = 1.0;", p));
+        out.add(String.format(Locale.ROOT, "%s_kP = %.6f;", p, g.kP));
+        out.add(String.format(Locale.ROOT, "%s_kI = %.6f;", p, g.kI));
+        out.add(String.format(Locale.ROOT, "%s_kD = %.6f;", p, g.kD));
         return out;
+    }
+
+    private double volts() {
+        try {
+            if (battery != null) return battery.getVoltage();
+        } catch (Exception ignored) {
+        }
+        return 0;
     }
 }
