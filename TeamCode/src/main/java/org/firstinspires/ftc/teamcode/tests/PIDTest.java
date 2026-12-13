@@ -1,12 +1,9 @@
 package org.firstinspires.ftc.teamcode.tests;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.OpModeRegistrar;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDCoefficients;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 @TeleOp(name = "PIDTest", group = "Teleop")
 public class PIDTest extends OpMode {
@@ -67,7 +64,7 @@ public class PIDTest extends OpMode {
 
         }
         if (gamepad1.rightBumperWasPressed()){
-            D -= stepSizes[stepIndex];
+            D += stepSizes[stepIndex]; // right bumper raises D (was -=, a bug)
 
         }
 
