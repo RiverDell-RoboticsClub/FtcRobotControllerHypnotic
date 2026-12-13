@@ -5,7 +5,8 @@ package org.firstinspires.ftc.teamcode.teleop;
  *
  * CONTROLS
  *   Gamepad 1 (driver):   left stick = drive/strafe, right stick X = turn
- *                         RIGHT trigger = intake on, LEFT trigger = intake reverse (hold)
+ *                         HOLD RIGHT trigger = intake in, HOLD LEFT trigger = eject
+ *                         (both triggers at once = intake stopped)
  *   Gamepad 2 (operator): HOLD Y = spin pollen flywheel, HOLD X = spin nectar flywheel
  *                         (release the button and that wheel stops)
  *                         dpad up/down = pollen target +/- 50 RPM
@@ -26,7 +27,6 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
@@ -42,16 +42,12 @@ public class Teleop extends OpMode {
     private DcMotor frontLeftDrive, backLeftDrive, frontRightDrive, backRightDrive, intakeLeft, intakeRight;
     private DcMotorEx pollenShooter, nectarShooter;
     private Servo turret, kicker, flowerBar, pollenHood, nectarHood;
+    // Hoods are parked at their min position in init() and never moved in
+    // loop() yet. If you add hood control, clamp positions to [0, 1].
     private final double pollenHoodMin = 0;
-    private final double pollenHoodMax = 1;
     private final double nectarHoodMin = 0;
-    private final double nectarHoodMax = 1;
 
-    private boolean xPressedLast = false;
-    private boolean yPressedLast = false;
-    private boolean aPressedLast = false;
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
-    private boolean intakeOn = true;      // replaces the intakePower toggle
     private static final double INTAKE_POWER = 1.0;
     private static final double TRIGGER_THRESHOLD = 0.2;
     private GoBildaPinpointDriver driver;
@@ -77,6 +73,10 @@ public class Teleop extends OpMode {
         backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
         backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
 
+        // Drive directions: left side FORWARD, right side REVERSE. The left
+        // and right motors are mounted mirrored, so opposite directions make
+        // positive power drive BOTH sides forward. If the robot drives
+        // backward when you push the stick forward, flip all four of these.
         frontLeftDrive.setDirection(DcMotor.Direction.FORWARD);
         backLeftDrive.setDirection(DcMotor.Direction.FORWARD);
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -87,8 +87,13 @@ public class Teleop extends OpMode {
         pollenShooter = hardwareMap.get(DcMotorEx.class, "pollenShooter");
         nectarShooter = hardwareMap.get(DcMotorEx.class, "nectarShooter");
 
+        // Intake directions: set ONCE here in init(), opposite each other.
+        // The two intake motors are mounted mirrored, so they need opposite
+        // directions or the rollers fight each other. With this setup,
+        // POSITIVE power = intake in, NEGATIVE power = eject (see loop()).
+        // If positive power ejects instead of intaking, flip BOTH lines.
         intakeLeft.setDirection(DcMotor.Direction.FORWARD);
-        intakeRight.setDirection(DcMotor.Direction.FORWARD);
+        intakeRight.setDirection(DcMotor.Direction.REVERSE);
         // 1 servo turret, 1 servo kicker, 1 servo flower bar, 2 servo hoods
         turret = hardwareMap.get(Servo.class, "turret");
         kicker = hardwareMap.get(Servo.class, "kicker");
@@ -113,9 +118,16 @@ public class Teleop extends OpMode {
     public void loop() {
         long nowMs = System.currentTimeMillis();
 
-        double y = gamepad1.left_stick_y;
+        // Gamepad sticks report -1 when pushed UP/forward, so negate Y to
+        // make "push forward" mean positive (forward) power. Without the
+        // minus sign the robot drives backward. Small deadband stops the
+        // robot creeping when the sticks are resting slightly off-center.
+        double y = -gamepad1.left_stick_y;
         double x = gamepad1.left_stick_x;
         double rx = gamepad1.right_stick_x;
+        if (Math.abs(y) < 0.05) y = 0;
+        if (Math.abs(x) < 0.05) x = 0;
+        if (Math.abs(rx) < 0.05) rx = 0;
 
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
         double frontLeftPower = (y + x + rx) / denominator;
@@ -128,36 +140,19 @@ public class Teleop extends OpMode {
         backLeftDrive.setPower(backLeftPower);
         backRightDrive.setPower(backRightPower);
 
-        boolean yNow = gamepad1.y || gamepad2.y;
-
-        if (yNow && !yPressedLast) {
-        }
-        yPressedLast = yNow;
-        if (gamepad1.right_trigger_pressed) {
-            intakeOn = true;
-        } else {
-            intakeOn = false;
-        }
-
-        // REVERSE (only while intake is off and left trigger is held)
-        boolean reverseHeld = gamepad1.left_trigger > TRIGGER_THRESHOLD
+        // Intake: hold RIGHT trigger to intake in, hold LEFT trigger to
+        // eject, release both to stop. Pressing both at once also stops
+        // (they cancel out). Directions were set once in init() — here we
+        // only change the power sign, never the direction.
+        boolean intakeIn = gamepad1.right_trigger > TRIGGER_THRESHOLD
+                || gamepad2.right_trigger > TRIGGER_THRESHOLD;
+        boolean intakeOut = gamepad1.left_trigger > TRIGGER_THRESHOLD
                 || gamepad2.left_trigger > TRIGGER_THRESHOLD;
-
-        double intakePower = INTAKE_POWER;
-        if (intakeOn) {
-            if (gamepad1.right_trigger_pressed) {
-                intakeLeft.setDirection(DcMotor.Direction.REVERSE);
-                intakeRight.setDirection(DcMotor.Direction.REVERSE);
-                intakePower = INTAKE_POWER;
-            }else{
-                    intakeLeft.setDirection(DcMotor.Direction.FORWARD);
-                    intakeRight.setDirection(DcMotor.Direction.FORWARD);
-                    intakePower = INTAKE_POWER;
-
-            }
-        }
-        else {
-            intakePower = 0;
+        double intakePower = 0;
+        if (intakeIn && !intakeOut) {
+            intakePower = INTAKE_POWER;   // positive = intake in
+        } else if (intakeOut && !intakeIn) {
+            intakePower = -INTAKE_POWER;  // negative = eject
         }
         intakeLeft.setPower(intakePower);
         intakeRight.setPower(intakePower);
@@ -183,18 +178,6 @@ public class Teleop extends OpMode {
             nectarTargetRpm += 50; // was +100 ticks/sec in old code
         }
         dPadRPressedLast = dPadRNow;
-
-        //Shoot sequences
-
-        boolean xNow = gamepad1.x || gamepad2.x;
-        if (xNow && !xPressedLast) ;
-        xPressedLast = xNow;
-
-        boolean aNow = gamepad1.a || gamepad2.a;
-        if (aNow && !aPressedLast ) {
-
-        }
-        aPressedLast = aNow;
 
         // Shooters: hold Y (pollen) / X (nectar) on gamepad2 to spin up,
         // release to stop. Controllers run every loop either way so the
@@ -238,7 +221,7 @@ public class Teleop extends OpMode {
         telemetry.addData("Nectar Target RPM", "%.0f", nectarController.getTargetRpm());
         telemetry.addData("Nectar Current RPM", "%.0f", nectarController.getCurrentRPM());
         telemetry.addData("Nectar At Speed", spinNectar && nectarController.isAtSpeed());
-        telemetry.addData("Intake", intakeOn ? "ON" : "OFF");
+        telemetry.addData("Intake", intakePower > 0 ? "IN" : intakePower < 0 ? "EJECT" : "OFF");
         telemetry.addData("Distance to Target", distanceToTarget);
         telemetry.update();
     }
