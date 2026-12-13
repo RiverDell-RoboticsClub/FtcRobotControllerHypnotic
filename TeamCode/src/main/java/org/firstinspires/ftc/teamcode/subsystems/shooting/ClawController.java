@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.subsystems.shooting;
 import com.qualcomm.robotcore.hardware.Servo;
 
+// Two claw servos. trigger() swaps which claw is open/closed, then after
+// closeMs both go open. Positions are servo fractions in [0, 1].
 public class ClawController {
     public static final double openPos = 0.62;
     public static final double closePos = 0.3;

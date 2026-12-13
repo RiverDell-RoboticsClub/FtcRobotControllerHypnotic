@@ -25,6 +25,9 @@ public class GateController {
     private final long intakeDurationMs = 1050;
     private final long clawTriggerBeforeEndMs = 400;
 
+    // Positive power = intake in. This only works because Teleop init()
+    // sets the mirrored intake motors to opposite directions — if intake
+    // direction ever flips there, this sign flips with it automatically.
     private final double intakeSequencePower = 1.0;
 
     private boolean gateClosed = false;
