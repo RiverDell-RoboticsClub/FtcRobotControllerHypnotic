@@ -3,6 +3,7 @@ repositories {
     google() // Needed for androidx
     maven { url 'https://repo.dairy.foundation/releases/'}
     maven { url = 'https://jitpack.io' } // FtcAutoTune is published on JitPack
+    maven { url = 'https://mymaven.bylazar.com/releases' } // Panels (@Configurable live tuning)
 }
 
 dependencies {
@@ -22,4 +23,7 @@ dependencies {
     // Used only by the tuning/autotune OpModes; TeleOp does not need it to run.
     implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-core:v1.4.3'
     implementation 'dev.ftcautotune.FtcAutoTune:pidautotuner-ftc:v1.4.3'
+    // Panels: lets FlywheelController gains/targets be edited live (@Configurable).
+    implementation 'com.bylazar:configurables:1.0.5'
+    implementation 'com.bylazar:fullpanels:1.0.20'
 }
