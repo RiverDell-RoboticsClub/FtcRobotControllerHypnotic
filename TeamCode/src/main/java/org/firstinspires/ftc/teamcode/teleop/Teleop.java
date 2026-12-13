@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -38,8 +39,8 @@ public class Teleop extends OpMode {
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
     private boolean dPad1DPressedLast;
     private boolean intakeOn = true;      // replaces the intakePower toggle
-    private double intakePower = 0;
-    private double kickerPower = 0;
+    private boolean kickerOn = false;
+    private boolean kickerXPressedLast = false;
     private static final double KICKER_POWER = 0;
     private static final double TRIGGER_THRESHOLD = 0.2;
     private GoBildaPinpointDriver driver;
@@ -76,6 +77,7 @@ public class Teleop extends OpMode {
         flowerBar = hardwareMap.get(Servo.class, "flowerBar");
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
+        kicker.setDirection(CRServo.Direction.REVERSE);
 
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
@@ -121,7 +123,6 @@ public class Teleop extends OpMode {
             // RIGHT TRIGGER = REVERSE
             intakeLeft.setPower(-1.0);
             intakeRight.setPower(-1.0);
-            kicker.setPower(-1.0);
 
         }
         else if (gamepad1.left_trigger > 0.2) {
@@ -129,7 +130,6 @@ public class Teleop extends OpMode {
             // LEFT TRIGGER = FORWARD
             intakeLeft.setPower(1.0);
             intakeRight.setPower(1.0);
-            kicker.setPower(1.0);
 
         }
         else {
@@ -137,7 +137,6 @@ public class Teleop extends OpMode {
             // NOTHING PRESSED = STOP
             intakeLeft.setPower(0);
             intakeRight.setPower(0);
-            kicker.setPower(0);
 
         }
 
@@ -164,7 +163,7 @@ public class Teleop extends OpMode {
         dPadRPressedLast = dPadRNow;
 
         // Flower Bar Toggle
-        boolean flowerBarPressed = gamepad2.a;
+        boolean flowerBarPressed = gamepad1.a;
 
         if (flowerBarPressed && !flowerBarPressedLast) {
             flowerBarDownState = !flowerBarDownState;
@@ -200,6 +199,21 @@ public class Teleop extends OpMode {
             }
         }
         dPad1DPressedLast = dPad1DNow;
+
+        // Kicker Toggle - Gamepad 1 "X"
+        boolean kickerXNow = gamepad1.x;
+
+        if (kickerXNow && !kickerXPressedLast) {
+            kickerOn = !kickerOn;
+        }
+
+        kickerXPressedLast = kickerXNow;
+
+        if (kickerOn) {
+            kicker.setPower(1.0);
+        } else {
+            kicker.setPower(0);
+        }
 
         // Odometry Code
         driver.update();
