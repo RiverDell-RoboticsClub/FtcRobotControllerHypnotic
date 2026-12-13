@@ -38,7 +38,7 @@ public class Teleop extends OpMode {
     private boolean aPressedLast = false;
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
     private boolean dPad1DPressedLast;
-    private boolean intakeOn = true;      // replaces the intakePower toggle
+    private boolean intakeOn = true;       // replaces the intakePower toggle
     private boolean kickerOn = false;
     private boolean kickerXPressedLast = false;
     private static final double KICKER_POWER = 0;
