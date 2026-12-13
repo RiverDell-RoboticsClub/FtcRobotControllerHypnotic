@@ -25,7 +25,7 @@ public class Teleop extends OpMode {
     private final double pollenHoodDown = 0;
     private final double pollenHoodUp = 1;
     private final double nectarHoodDown = 1;
-    private final double flowerBarUp = 0.0;
+    private final double flowerBarUp = 0.25;
     private final double flowerBarDown = 1.0;
 
     private boolean flowerBarDownState = false;
@@ -69,7 +69,7 @@ public class Teleop extends OpMode {
         pollenShooter = hardwareMap.get(DcMotorEx.class, "pollenShooter");
         nectarShooter = hardwareMap.get(DcMotorEx.class, "nectarShooter");
 
-        intakeLeft.setDirection(DcMotor.Direction.FORWARD);
+        intakeLeft.setDirection(DcMotor.Direction.REVERSE);
         intakeRight.setDirection(DcMotor.Direction.FORWARD);
         // 1 servo turret, 1 servo kicker, 1 servo flower bar, 2 servo hoods
         turret = hardwareMap.get(Servo.class, "turret");
@@ -77,7 +77,7 @@ public class Teleop extends OpMode {
         flowerBar = hardwareMap.get(Servo.class, "flowerBar");
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
-        kicker.setDirection(CRServo.Direction.REVERSE);
+        kicker.setDirection(CRServo.Direction.FORWARD);
 
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
@@ -239,8 +239,9 @@ public class Teleop extends OpMode {
         telemetry.addData("Distance to Target", distanceToTarget);
 
         telemetry.addData("Shooters", shootersOn ? "ON" : "OFF");
-        telemetry.addData("Pollen Target", pollenPID.getTargetVelocity());
-        telemetry.addData("Nectar Target", nectarPID.getTargetVelocity());
+        telemetry.addData("Pollen Target: ", pollenPID.getTargetVelocity());
+        telemetry.addData("Nectar Target: ", nectarPID.getTargetVelocity());
+        telemetry.addData("Flower Bar Position: ", flowerBar.getPosition());
         telemetry.update();
     }
 }
