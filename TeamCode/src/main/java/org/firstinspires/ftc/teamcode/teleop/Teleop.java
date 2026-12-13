@@ -8,11 +8,16 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelPIDF;
+// MAINHORS26 custom flywheel controller (replaces hub setVelocity via FlywheelPIDF).
+// Each wheel gets its own instance: pollen uses the CLOSE gain set (1900 RPM),
+// nectar the FAR gain set (1950 RPM) — see FlywheelController. Gains/targets are
+// live-editable in Panels (@Configurable), or run the AutoTune OpModes (group Tuning).
+import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelController;
 
 
 @TeleOp(name = "Teleop", group = "Teleop")
@@ -30,8 +35,11 @@ public class Teleop extends OpMode {
 
     private boolean flowerBarDownState = false;
     private boolean flowerBarPressedLast = false;
-    private double pollenSavedVelocity = 0;
-    private double nectarSavedVelocity = 0;
+    // Saved shooter targets in RPM, restored when shooters are toggled back on.
+    // Old code: both wheels 900 ticks/sec = ~1929 RPM. 1900/1950 straddle that
+    // on purpose so each wheel keeps its own FlywheelController gain set.
+    private double pollenSavedRpm = FlywheelController.closeRPM; // 1900
+    private double nectarSavedRpm = FlywheelController.farRPM;   // 1950
     private boolean shootersOn = true;
     private boolean xPressedLast = false;
     private boolean yPressedLast = false;
@@ -48,8 +56,10 @@ public class Teleop extends OpMode {
     private double heading;
     private double xPos;
     private double yPos;
-    private FlywheelPIDF pollenPID;
-    private FlywheelPIDF nectarPID;
+    private FlywheelController pollenController;
+    private FlywheelController nectarController;
+    private VoltageSensor voltageSensor; // battery volts for feedforward compensation
+    private long lastLoopMs = 0;         // for loop-time telemetry
 
 
     public void init(){
@@ -82,13 +92,21 @@ public class Teleop extends OpMode {
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "driver");
 
 
-        pollenPID = new FlywheelPIDF(pollenShooter, 0,0,0, 100);
-        nectarPID = new FlywheelPIDF(nectarShooter,0,0,0, 100);
+        // Battery voltage sensor: FlywheelController scales feedforward with it,
+        // so shot speed holds as the battery drains through a match.
+        try {
+            voltageSensor = hardwareMap.voltageSensor.iterator().next();
+        } catch (Exception ignored) {
+            voltageSensor = null; // controller falls back to a fixed voltage
+        }
+        // One MAINHORS26 controller per wheel. Direction stays FORWARD (default),
+        // exactly as the old setVelocity code ran them.
+        pollenController = new FlywheelController(pollenShooter, telemetry, voltageSensor);
+        nectarController = new FlywheelController(nectarShooter, telemetry, voltageSensor);
+        pollenController.setTargetRpm(pollenSavedRpm); // shooters start ON, as before
+        nectarController.setTargetRpm(nectarSavedRpm);
         pollenHood.setPosition(pollenHoodDown);
         nectarHood.setPosition(nectarHoodDown);
-
-        pollenSavedVelocity = pollenPID.getTargetVelocity();
-        nectarSavedVelocity = nectarPID.getTargetVelocity();
 
         flowerBar.setPosition(flowerBarUp);
     }
@@ -143,22 +161,26 @@ public class Teleop extends OpMode {
         //Set target Velocity
         boolean dPadUNow = gamepad2.dpad_up;
         if (dPadUNow && !dPadUPressedLast) {
-            pollenPID.incrementTargetVelocity(100);
+            pollenSavedRpm += 50; // trim step now 50 RPM (was +100 ticks/sec)
+            if (shootersOn) pollenController.setTargetRpm(pollenSavedRpm);
         }
         dPadUPressedLast = dPadUNow;
         boolean dPadDNow = gamepad2.dpad_down;
         if (dPadDNow && !dPadDPressedLast) {
-            pollenPID.incrementTargetVelocity(-100);
+            pollenSavedRpm = Math.max(0, pollenSavedRpm - 50);
+            if (shootersOn) pollenController.setTargetRpm(pollenSavedRpm);
         }
         dPadDPressedLast = dPadDNow;
         boolean dPadLNow = gamepad2.dpad_left;
         if (dPadLNow && !dPadLPressedLast) {
-            nectarPID.incrementTargetVelocity(-100);
+            nectarSavedRpm = Math.max(0, nectarSavedRpm - 50);
+            if (shootersOn) nectarController.setTargetRpm(nectarSavedRpm);
         }
         dPadLPressedLast = dPadLNow;
         boolean dPadRNow = gamepad2.dpad_right;
         if (dPadRNow && !dPadRPressedLast) {
-            nectarPID.incrementTargetVelocity(100);
+            nectarSavedRpm += 50; // trim step now 50 RPM (was +100 ticks/sec)
+            if (shootersOn) nectarController.setTargetRpm(nectarSavedRpm);
         }
         dPadRPressedLast = dPadRNow;
 
@@ -177,25 +199,23 @@ public class Teleop extends OpMode {
             flowerBar.setPosition(flowerBarUp);
         }
 
-        //shooter
-        pollenPID.runPID(pollenShooter);
-        nectarPID.runPID(nectarShooter);
+        // Shooters: run each wheel's MAINHORS26 PIDF loop (own RPM control +
+        // voltage-compensated feedforward). No more hub setVelocity().
+        pollenController.update();
+        nectarController.update();
 
         // Shooter ON/OFF toggle using Gamepad 1 D-pad DOWN
         boolean dPad1DNow = gamepad1.dpad_down;
         if (dPad1DNow && !dPad1DPressedLast) {
             shootersOn = !shootersOn;
             if (shootersOn) {
-                // Restore saved shooter velocities
-                pollenPID.setTargetVelocity(pollenSavedVelocity);
-                nectarPID.setTargetVelocity(nectarSavedVelocity);
+                // Restore saved shooter RPM targets
+                pollenController.setTargetRpm(pollenSavedRpm);
+                nectarController.setTargetRpm(nectarSavedRpm);
             } else {
-                // Save current velocities before turning off
-                pollenSavedVelocity = pollenPID.getTargetVelocity();
-                nectarSavedVelocity = nectarPID.getTargetVelocity();
-                // Stop both shooters
-                pollenPID.setTargetVelocity(0);
-                nectarPID.setTargetVelocity(0);
+                // Stop both shooters (saved RPM targets are kept for restore)
+                pollenController.setTargetRpm(0);
+                nectarController.setTargetRpm(0);
             }
         }
         dPad1DPressedLast = dPad1DNow;
@@ -239,8 +259,14 @@ public class Teleop extends OpMode {
         telemetry.addData("Distance to Target", distanceToTarget);
 
         telemetry.addData("Shooters", shootersOn ? "ON" : "OFF");
-        telemetry.addData("Pollen Target", pollenPID.getTargetVelocity());
-        telemetry.addData("Nectar Target", nectarPID.getTargetVelocity());
+        telemetry.addData("Pollen RPM", "%.0f / %.0f %s", pollenController.getCurrentRPM(),
+                pollenController.getTargetRpm(), pollenController.isAtSpeed() ? "AT SPEED" : "");
+        telemetry.addData("Nectar RPM", "%.0f / %.0f %s", nectarController.getCurrentRPM(),
+                nectarController.getTargetRpm(), nectarController.isAtSpeed() ? "AT SPEED" : "");
+        // Loop time: flywheel PIDF quality depends on a fast, steady loop.
+        long loopMs = (lastLoopMs == 0) ? 0 : nowMs - lastLoopMs;
+        lastLoopMs = nowMs;
+        telemetry.addData("Loop Time", "%d ms (%.0f Hz)", loopMs, loopMs > 0 ? 1000.0 / loopMs : 0);
         telemetry.update();
     }
 }
