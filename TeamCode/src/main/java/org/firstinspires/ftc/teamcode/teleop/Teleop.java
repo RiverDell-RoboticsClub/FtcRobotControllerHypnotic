@@ -25,8 +25,10 @@ package org.firstinspires.ftc.teamcode.teleop;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
@@ -36,16 +38,18 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.subsystems.shooting.FlywheelController;
 
 
+@Configurable
 @TeleOp(name = "Teleop", group = "Teleop")
 public class Teleop extends OpMode {
 
     private DcMotor frontLeftDrive, backLeftDrive, frontRightDrive, backRightDrive, intakeLeft, intakeRight;
     private DcMotorEx pollenShooter, nectarShooter;
-    private Servo turret, kicker, flowerBar, pollenHood, nectarHood;
+    private Servo turret, flowerBar, pollenHood, nectarHood;
+    private CRServo kicker; // continuous-rotation servo, not a position servo
     // Hoods are parked at their min position in init() and never moved in
     // loop() yet. If you add hood control, clamp positions to [0, 1].
     private final double pollenHoodMin = 0;
-    private final double nectarHoodMin = 0;
+    private final double nectarHoodMin = 1; // nectar hood mounted flipped: down = 1
 
     private boolean dPadUPressedLast, dPadDPressedLast, dPadLPressedLast, dPadRPressedLast = false;
     private static final double INTAKE_POWER = 1.0;
@@ -96,7 +100,7 @@ public class Teleop extends OpMode {
         intakeRight.setDirection(DcMotor.Direction.REVERSE);
         // 1 servo turret, 1 servo kicker, 1 servo flower bar, 2 servo hoods
         turret = hardwareMap.get(Servo.class, "turret");
-        kicker = hardwareMap.get(Servo.class, "kicker");
+        kicker = hardwareMap.get(CRServo.class, "kicker");
         flowerBar = hardwareMap.get(Servo.class, "flowerBar");
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
@@ -223,6 +227,7 @@ public class Teleop extends OpMode {
         telemetry.addData("Nectar At Speed", spinNectar && nectarController.isAtSpeed());
         telemetry.addData("Intake", intakePower > 0 ? "IN" : intakePower < 0 ? "EJECT" : "OFF");
         telemetry.addData("Distance to Target", distanceToTarget);
+
         telemetry.update();
     }
 }
