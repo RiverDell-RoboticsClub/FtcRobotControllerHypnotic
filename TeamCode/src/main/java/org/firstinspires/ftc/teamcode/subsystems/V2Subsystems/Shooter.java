@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems.V2Subsystems;
 
-import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
-
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 public class Shooter {
