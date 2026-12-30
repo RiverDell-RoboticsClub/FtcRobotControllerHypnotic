@@ -1,0 +1,61 @@
+package org.firstinspires.ftc.teamcode.teleop;
+
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.DriveTrain;
+import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Shooter;
+
+@TeleOp(name = "TeleopV2", group = "Teleop")
+public class TeleopV2 extends OpMode {
+    //device names
+        private DcMotor frontLeft, backLeft, frontRight, backRight, intakeLeft, intakeRight;
+        private DcMotorEx pollenShooter, nectarShooter;
+        private Servo turret, flowerBar, pollenHood, pollenGate;
+    //subsystems
+        private DriveTrain DT;
+        private Intake IT;
+        private Shooter SR;
+
+    public void init () {
+        //drive motors
+            frontRight = hardwareMap.get(DcMotor.class, "frontRight");
+            frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");
+            backRight = hardwareMap.get(DcMotor.class, "backRight");
+            backLeft = hardwareMap.get(DcMotor.class, "backLeft");
+
+            frontRight.setDirection(DcMotor.Direction.FORWARD);
+            frontLeft.setDirection(DcMotor.Direction.REVERSE);
+            backRight.setDirection(DcMotor.Direction.FORWARD);
+            backLeft.setDirection(DcMotor.Direction.REVERSE);
+        //other motors
+            intakeLeft = hardwareMap.get(DcMotor.class, "intakeLeft");
+            intakeRight = hardwareMap.get(DcMotor.class, "intakeRight");
+            pollenShooter = hardwareMap.get(DcMotorEx.class, "pollenShooter");
+            nectarShooter = hardwareMap.get(DcMotorEx.class, "nectarShooter");
+
+            intakeLeft.setDirection(DcMotor.Direction.FORWARD);
+            intakeRight.setDirection(DcMotor.Direction.REVERSE);
+            pollenShooter.setDirection(DcMotor.Direction.FORWARD);
+            nectarShooter.setDirection(DcMotor.Direction.FORWARD);
+        //servos
+            turret = hardwareMap.get(Servo.class, "turret");
+            flowerBar = hardwareMap.get(Servo.class, "flowerBar");
+            pollenHood = hardwareMap.get(Servo.class, "pollenHood");
+            pollenGate = hardwareMap.get(Servo.class, "pollenGate");
+        //subsystems
+            DT = new DriveTrain(frontRight, frontLeft, backRight, backLeft);
+            IT = new Intake(intakeLeft, intakeRight);
+            SR = new Shooter(pollenShooter, nectarShooter);
+    }
+    public void loop () {
+        DT.move(gamepad1.left_stick_x*1.1, -gamepad1.left_stick_y, gamepad1.right_stick_x);
+        IT.run(gamepad1.right_trigger, gamepad1.left_trigger);
+        //SR.run(SR.test(gamepad1.dpad_up, gamepad1.dpad_down));
+    }
+}
