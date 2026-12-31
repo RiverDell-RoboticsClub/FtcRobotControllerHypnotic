@@ -1,14 +1,17 @@
 package org.firstinspires.ftc.teamcode.teleop;
 
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Turret;
 
 @TeleOp(name = "TeleopV2", group = "Teleop")
 public class TeleopV2 extends OpMode {
@@ -16,10 +19,12 @@ public class TeleopV2 extends OpMode {
         private DcMotor frontLeft, backLeft, frontRight, backRight, intakeLeft, intakeRight;
         private DcMotorEx pollenShooter, nectarShooter;
         private Servo turret, flowerBar, pollenHood, pollenGate;
+        private GoBildaPinpointDriver pinpoint;
     //subsystems
         private DriveTrain DT;
         private Intake IT;
         private Shooter SR;
+        private Turret TT;
 
     public void init () {
         //drive motors
@@ -47,14 +52,27 @@ public class TeleopV2 extends OpMode {
             flowerBar = hardwareMap.get(Servo.class, "flowerBar");
             pollenHood = hardwareMap.get(Servo.class, "pollenHood");
             pollenGate = hardwareMap.get(Servo.class, "pollenGate");
+        //pinpoint
+            pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+
+            pinpoint.setOffsets(75, -120, DistanceUnit.MM);
+            pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+            pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.REVERSED);
+            pinpoint.resetPosAndIMU();
         //subsystems
             DT = new DriveTrain(frontRight, frontLeft, backRight, backLeft);
             IT = new Intake(intakeLeft, intakeRight);
             SR = new Shooter(pollenShooter, nectarShooter);
+            TT = new Turret(pinpoint, turret);
     }
     public void loop () {
-        DT.move(gamepad1.left_stick_x*1.1, -gamepad1.left_stick_y, gamepad1.right_stick_x);
+        //driver input
+        DT.move(gamepad1.left_stick_x*1.1, -gamepad1.left_stick_y, gamepad1.right_stick_x*0.5);
         IT.run(gamepad1.right_trigger, gamepad1.left_trigger);
-        //SR.run(SR.test(gamepad1.dpad_up, gamepad1.dpad_down));
+        //automatic
+        telemetry.addData("pos", TT.run());
+
+        telemetry.addData("flywheel",SR.run(SR.test(gamepad1.dpad_up, gamepad1.dpad_down)));
+        SR.stop (gamepad1.dpad_left, gamepad1.dpad_right);
     }
 }
