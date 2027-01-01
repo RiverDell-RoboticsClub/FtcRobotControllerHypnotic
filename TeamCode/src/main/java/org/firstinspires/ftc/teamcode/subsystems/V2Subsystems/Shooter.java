@@ -4,15 +4,18 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 public class Shooter {
     DcMotorEx PS, NS;
-    double P,I,D,p,i,d, test;
+    double P,I,D,F,p,i,d, test;
+    boolean EC;
     public Shooter (DcMotorEx ps, DcMotorEx ns) {
         PS = ps;
         NS = ns;
 
         //PIDF
         P = 0.0003;
-        I = 0;
+        I = 0.0000001;
         D = 0;
+        F = 0.0002;
+        EC = false;
         //values
         p = 0;
         i = 0;
@@ -21,21 +24,38 @@ public class Shooter {
     }
 
     public String run (double V) {
+        //pid background value setup
         double RPM = PS.getVelocity()/28*60;
         double E = V-RPM;
         i += E;
         d = -(E-d);
-        double PWR = P*E+I*i+D*d;
-        if (Math.abs(PWR) < 0.1 || p*PWR < 0) {
+
+        //power calculation
+        double PWR = P*E+I*i+D*d+F*V;
+
+        //motor whine and reverse loop suppressant
+        if (Math.abs(PWR) < 0.1 || p*PWR < 0 || V==0) {
             PWR = 0;
         }
         if (PWR != 0) {
             p = PWR;
         }
+
+        //motor power
         PS.setPower(PWR);
         NS.setPower(PWR);
-        //return (Math.abs(E) < 10);
-        return "Target: " + V + " RPM: " + Math.round(RPM) + " Error: " + Math.round(E) + " PWR: " + PWR;
+        EC = Math.abs(E)<0.3;
+
+        //debugger
+        return  "\nTarget: " + V +
+                "\nRPM: " + Math.round(RPM) +
+                "\nError: " + Math.round(E) +
+                "\nPWR: " + PWR +
+                "\nP: " + P*E +
+                "\nI: " + I*i +
+                "\nD: " + D*d +
+                "\nF: " + F*V +
+                "\n";
     }
 
     public double test (boolean up, boolean down) {
@@ -51,7 +71,7 @@ public class Shooter {
         if (left) {
             test = 0;
         } else if (right) {
-            test = 4000;
+            test = 2150;
         }
     }
 }

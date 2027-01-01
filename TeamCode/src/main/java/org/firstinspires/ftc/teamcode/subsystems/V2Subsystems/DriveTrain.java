@@ -12,7 +12,8 @@ public class DriveTrain {
     }
 
     public void move (double x, double y, double w) {
-        double D = Math.max(Math.abs(x)+Math.abs(y)+Math.abs(w), 1);
+        w -= 0.08*x;
+        double D = Math.max(Math.abs(x)+Math.abs(y)+Math.abs(w), 0.8);
         FR.setPower((y-x-w)/D);
         FL.setPower((y+x+w)/D);
         BR.setPower((y+x-w)/D);

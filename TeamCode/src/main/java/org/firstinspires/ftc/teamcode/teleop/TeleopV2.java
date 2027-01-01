@@ -8,12 +8,14 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Turret;
 
 @TeleOp(name = "TeleopV2", group = "Teleop")
+@SuppressWarnings("FieldCanBeLocal")
 public class TeleopV2 extends OpMode {
     //device names
         private DcMotor frontLeft, backLeft, frontRight, backRight, intakeLeft, intakeRight;
@@ -59,6 +61,8 @@ public class TeleopV2 extends OpMode {
             pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
             pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.REVERSED);
             pinpoint.resetPosAndIMU();
+            pinpoint.setPosX(0, DistanceUnit.INCH);
+            pinpoint.setPosY(144, DistanceUnit.INCH);
         //subsystems
             DT = new DriveTrain(frontRight, frontLeft, backRight, backLeft);
             IT = new Intake(intakeLeft, intakeRight);
