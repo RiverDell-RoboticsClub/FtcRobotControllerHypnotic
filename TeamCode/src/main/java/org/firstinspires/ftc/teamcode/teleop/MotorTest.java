@@ -6,11 +6,13 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.utilities.CurrentLogger;
 
 @TeleOp(name = "MotorTest", group = "Teleop")
 public class MotorTest extends OpMode {
     //device names
     private DcMotorEx frontLeft, backLeft, frontRight, backRight, intakeLeft, intakeRight, pollenShooter, nectarShooter;
+    private CurrentLogger logger;
 
     public void init () {
         //drive motors
@@ -33,6 +35,8 @@ public class MotorTest extends OpMode {
         intakeRight.setDirection(DcMotor.Direction.REVERSE);
         pollenShooter.setDirection(DcMotor.Direction.FORWARD);
         nectarShooter.setDirection(DcMotor.Direction.FORWARD);
+
+        logger = new CurrentLogger(hardwareMap, "MotorTest");
     }
     public void loop () {
         double FR = 0;
@@ -59,5 +63,11 @@ public class MotorTest extends OpMode {
         telemetry.addData("FL", frontLeft.getCurrent(CurrentUnit.AMPS));
         telemetry.addData("BR", backRight.getCurrent(CurrentUnit.AMPS));
         telemetry.addData("BL", backLeft.getCurrent(CurrentUnit.AMPS));
+        logger.update();
+    }
+    public void stop () {
+        if (logger != null) {
+            logger.close();
+        }
     }
 }

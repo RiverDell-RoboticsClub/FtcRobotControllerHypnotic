@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Turret;
+import org.firstinspires.ftc.teamcode.utilities.CurrentLogger;
 
 @TeleOp(name = "TeleopV2", group = "Teleop")
 @SuppressWarnings("FieldCanBeLocal")
@@ -27,6 +28,8 @@ public class TeleopV2 extends OpMode {
         private Intake IT;
         private Shooter SR;
         private Turret TT;
+    //logging
+        private CurrentLogger logger;
 
     public void init () {
         //drive motors
@@ -68,6 +71,8 @@ public class TeleopV2 extends OpMode {
             IT = new Intake(intakeLeft, intakeRight);
             SR = new Shooter(pollenShooter, nectarShooter);
             TT = new Turret(pinpoint, turret);
+        //logging
+            logger = new CurrentLogger(hardwareMap, "TeleopV2");
     }
     public void loop () {
         //driver input
@@ -78,5 +83,11 @@ public class TeleopV2 extends OpMode {
 
         telemetry.addData("flywheel",SR.run(SR.test(gamepad1.dpad_up, gamepad1.dpad_down)));
         SR.stop (gamepad1.dpad_left, gamepad1.dpad_right);
+        logger.update();
+    }
+    public void stop () {
+        if (logger != null) {
+            logger.close();
+        }
     }
 }
