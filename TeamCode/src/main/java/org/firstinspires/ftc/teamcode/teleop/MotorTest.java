@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 @TeleOp(name = "MotorTest", group = "Teleop")
+@SuppressWarnings("FieldCanBeLocal")
 public class MotorTest extends OpMode {
     //device names
     private DcMotorEx frontLeft, backLeft, frontRight, backRight, intakeLeft, intakeRight, pollenShooter, nectarShooter;

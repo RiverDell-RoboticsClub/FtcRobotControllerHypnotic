@@ -8,7 +8,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.DriveTrain;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.V2Subsystems.Shooter;
@@ -65,14 +64,14 @@ public class TeleopV2 extends OpMode {
             pinpoint.setPosY(144, DistanceUnit.INCH);
         //subsystems
             DT = new DriveTrain(frontRight, frontLeft, backRight, backLeft);
-            IT = new Intake(intakeLeft, intakeRight);
-            SR = new Shooter(pollenShooter, nectarShooter);
-            TT = new Turret(pinpoint, turret);
+            IT = new Intake(intakeLeft, intakeRight, flowerBar);
+            SR = new Shooter(pollenShooter, nectarShooter, pollenGate);
+            TT = new Turret(pinpoint, turret, pollenHood);
     }
     public void loop () {
         //driver input
         DT.move(gamepad1.left_stick_x*1.1, -gamepad1.left_stick_y, gamepad1.right_stick_x*0.5);
-        IT.run(gamepad1.right_trigger, gamepad1.left_trigger);
+        IT.run(gamepad1.right_trigger, gamepad1.left_trigger, SR.open(gamepad1.b), IT.bar(gamepad1.triangle));
         //automatic
         telemetry.addData("pos", TT.run());
 

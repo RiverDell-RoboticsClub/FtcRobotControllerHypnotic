@@ -8,11 +8,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Turret {
     GoBildaPinpointDriver PP;
-    Servo TT;
+    Servo TT, HD;
     double P, TX, TY;
-    public Turret (GoBildaPinpointDriver pp, Servo tt) {
+    public Turret (GoBildaPinpointDriver pp, Servo tt, Servo hd) {
         PP = pp;
         TT = tt;
+        HD = hd;
         P = 100;
         TY = 72;
     }

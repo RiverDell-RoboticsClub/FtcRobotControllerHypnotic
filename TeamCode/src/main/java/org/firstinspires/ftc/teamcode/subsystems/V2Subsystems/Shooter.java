@@ -1,26 +1,32 @@
 package org.firstinspires.ftc.teamcode.subsystems.V2Subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
 
 public class Shooter {
     DcMotorEx PS, NS;
-    double P,I,D,F,p,i,d, test;
+    Servo GT;
+    double P,I,D,F,p,i,d, test, open, close;
     boolean EC;
-    public Shooter (DcMotorEx ps, DcMotorEx ns) {
+    public Shooter (DcMotorEx ps, DcMotorEx ns, Servo gt) {
         PS = ps;
         NS = ns;
+        GT = gt;
 
-        //PIDF
+        //PIDF constants
         P = 0.0003;
         I = 0.0000001;
         D = 0;
         F = 0.0002;
         EC = false;
-        //values
+        //PIDF values
         p = 0;
         i = 0;
         d = 0;
         test = p;
+        //gate positions
+        open = 0;
+        close = 0.1;
     }
 
     public String run (double V) {
@@ -73,5 +79,14 @@ public class Shooter {
         } else if (right) {
             test = 2150;
         }
+    }
+
+    public boolean open (boolean OPEN) {
+        if (OPEN) {
+            GT.setPosition(open);
+        } else {
+            GT.setPosition(close);
+        }
+        return OPEN;
     }
 }
